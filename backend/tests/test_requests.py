@@ -1,0 +1,114 @@
+"""Client portal, distance rule, chatbot checks (AI mocked), survey, automatic sizing, technical approval."""
+from datetime import datetime, timedelta
+
+from sqlmodel import select
+
+from app import models as m
+from app.constants import DEFAULTS
+from app.engines.m1_compat import check_kit
+from app.engines.m8_sizing import size
+from app.services import llm
+from conftest import login
+
+C = {k: float(v[0]) for k, v in DEFAULTS.items()}
+MONTHS = [300, 280, 270, 290, 350, 480, 600, 640, 520, 360, 290, 300]
+
+
+def info(phase="single", L=10, W=8, system="grid", months=MONTHS):
+    return {"consumption": {"monthly_kwh": months, "increase_pct": 0},
+            "property": {"address": "x", "roof_type": "concrete", "length_m": L, "width_m": W, "age_years": 10, "condition": "good", "shading": "none"},
+            "electrical": {"phase": phase, "main_breaker_a": 32}, "preferences": {"system": system, "inverter_location": "garage"},
+            "documents": {"ownership": True, "cin": True, "steg": True}}
+
+
+# ---------------------------------------------------------------- M8 sizing
+def test_sizing_single_phase_matches_catalogue_and_m1(session):
+    sz = size(info(), C)
+    assert sz.ok and sz.lines["INV-3.6"] == 1 and sz.lines["BRK-AC-20"] == 1
+    items = {i.sku: i for i in session.exec(select(m.Item)).all()}
+    assert check_kit(sz.lines, items, sz.lines, C).ok
+
+
+def test_sizing_three_phase_uses_4_pole_breaker(session):
+    big = [x * 2.2 for x in MONTHS]
+    sz = size(info("three", 14, 11, months=big), C)
+    assert sz.ok and any(k.startswith("INV-T") for k in sz.lines) and any(k.startswith("BRK-AC4") for k in sz.lines)
+    items = {i.sku: i for i in session.exec(select(m.Item)).all()}
+    assert check_kit(sz.lines, items, sz.lines, C).ok
+    wrong = {**sz.lines}; wrong.pop(next(k for k in wrong if k.startswith("BRK-AC4"))); wrong["BRK-AC-20"] = 1
+    assert not check_kit(wrong, items, sz.lines, C).ok  # 2-pole breaker on a three-phase inverter is refused
+
+
+def test_sizing_refuses_hybrid_and_small_roof():
+    assert not size(info(system="hybrid"), C).ok
+    r = size(info(L=2, W=2), C)
+    assert not r.ok and "too small" in " ".join(r.reasons)
+
+
+# ---------------------------------------------------------------- portal + distance rule
+def submit(client, lat, lon):
+    r = client.post("/api/public/requests", json={"name": "Test Client", "phone": "+216 22 333 444", "address": "x", "lat": lat, "lon": lon})
+    assert r.status_code == 201, r.text
+    return r.json()["tracking_code"]
+
+
+def rid_of(session, code):
+    return session.exec(select(m.InstallRequest).where(m.InstallRequest.tracking_code == code)).first().request_id
+
+
+def test_near_request_needs_engineer_visit_then_manager_approves(client, session):
+    code = submit(client, 34.80, 10.79)  # Sakiet Eddaier, ~12 km
+    track = client.get(f"/api/public/requests/{code}").json()
+    assert track["progress"] == 15 and track["scene"] == "review"
+    rid = rid_of(session, code)
+    pm = login(client, "E01")
+    assert client.post(f"/api/requests/{rid}/accept", headers=pm, json={}).status_code == 422  # engineer required
+    when = (datetime.now() + timedelta(days=1)).isoformat()
+    r = client.post(f"/api/requests/{rid}/accept", headers=pm, json={"engineer_id": "E16", "visit_at": when})
+    assert r.status_code == 200 and r.json()["status"] == "SURVEY_SCHEDULED"
+    assert client.get(f"/api/public/requests/{code}").json()["scene"] == "engineers"
+    eng = login(client, "E16")
+    assert client.post(f"/api/visits/{rid}/submit", headers=login(client, "E17"), json={"info": info()}).status_code == 409
+    bad = info(); bad["consumption"]["monthly_kwh"] = [100] * 5
+    assert client.post(f"/api/visits/{rid}/submit", headers=eng, json={"info": bad}).status_code == 422
+    r = client.post(f"/api/visits/{rid}/submit", headers=eng, json={"info": info()})
+    assert r.status_code == 200 and r.json()["status"] == "KIT_PROPOSED" and r.json()["kit"]["ok"]
+    assert client.post(f"/api/requests/{rid}/approve", headers=pm).status_code == 403  # technical manager only
+    r = client.post(f"/api/requests/{rid}/approve", headers=login(client, "E18"))
+    assert r.status_code == 200
+    pid = r.json()["project_id"]
+    d = client.get(f"/api/projects/{pid}", headers=pm).json()
+    assert d["state"] == "NEW" and d["compat"]["ok"]
+    assert client.get(f"/api/public/requests/{code}").json()["progress"] >= 45
+
+
+def test_far_request_goes_to_chatbot_and_ai_spots_sonede(client, session, monkeypatch):
+    code = submit(client, 34.4250, 8.7842)  # Gafsa, > 100 km
+    rid = rid_of(session, code)
+    r = client.post(f"/api/requests/{rid}/accept", headers=login(client, "E01"), json={})
+    assert r.status_code == 200 and r.json()["channel"] == "chatbot"
+    import io
+    from PIL import Image
+    buf = io.BytesIO(); Image.new("RGB", (60, 40), "white").save(buf, "PNG"); photo = buf.getvalue()
+    monkeypatch.setattr(llm, "ask_json", lambda *a, **k: {"issuer": "SONEDE", "is_electricity_bill": False})
+    v = client.post(f"/api/public/requests/{code}/chat", data={"text": ""}, files={"file": ("b.png", photo, "image/png")}).json()
+    assert "SONEDE" in v["chat"][-1]["text"] and v["status"] == "CHATBOT"
+    monkeypatch.setattr(llm, "ask_json", lambda *a, **k: None)  # offline: rule checks only
+    send = lambda text="", f=None: client.post(f"/api/public/requests/{code}/chat", data={"text": text},  # noqa: E731
+                                               files={"file": ("x.png", f, "image/png")} if f else None).json()
+    send(f=photo)  # bill accepted (not verified automatically)
+    assert "found 3" in send("100 200 300")["chat"][-1]["text"]
+    send(" ".join(str(x) for x in MONTHS)); send("10")
+    send("concrete roof 10 by 8 m, 12 years, good condition, no shading")
+    send("three-phase, main breaker 40 A"); send(f=photo); send("garage wall"); send(f=photo); send(f=photo)
+    v = send("none")
+    assert v["status"] == "KIT_PROPOSED", v["chat"][-3:]
+    assert client.get(f"/api/requests/{rid}", headers=login(client, "E18")).json()["kit"]["ok"]
+
+
+def test_public_view_and_files_respect_privacy(client, session):
+    code = submit(client, 34.80, 10.79)
+    v = client.get(f"/api/public/requests/{code}").json()
+    assert "phone" not in v and "lat" not in v and v["first_name"] == "Test"
+    assert client.get("/api/public/requests/NOPE123456").status_code == 404
+    assert client.get("/api/requests", headers=login(client, "E02")).status_code == 403

@@ -1,0 +1,98 @@
+[
+ {
+  "id": "01-intro",
+  "caption": "GPCOps: the operations platform of Green Power Company, Sfax",
+  "text": "This is GPCOps, the operations platform we built for Green Power Company, a solar installer in Sfax. One project card travels from the first call to the end of the warranty, and every person works on their own desk.",
+  "dur": 14.132125
+ },
+ {
+  "id": "02-login",
+  "caption": "Secure sign-in: one desk per role, passwords stored as hashes",
+  "text": "Each employee signs in to their own desk. Passwords are stored only as secure hashes, and every action is logged.",
+  "dur": 7.314188
+ },
+ {
+  "id": "03-dashboard",
+  "caption": "Manager dashboard: the whole operation in five seconds",
+  "text": "The manager's dashboard shows the whole operation in five seconds: cards in flow, trips today, items to order and open incidents. Installations per week, a live map, what needs attention, crews in the field, and the full pipeline.",
+  "dur": 14.785188
+ },
+ {
+  "id": "04-wrongkit",
+  "caption": "Compatibility engine: a wrong kit is blocked before approval",
+  "text": "Creating a project. If someone puts ten five hundred fifty watt panels on a three point six kilowatt inverter, the kit drawing turns red: the DC to AC ratio is one point five three, the inverter would burn. The mistake is caught before anything is approved.",
+  "dur": 15.516625
+ },
+ {
+  "id": "05-create",
+  "caption": "Correct kit: project created, accepted and sent to both warehouses",
+  "text": "With the right kit, the check turns green. The project is created, accepted, and sent to both warehouses, which only ever see the project ID, never the client.",
+  "dur": 9.639125
+ },
+ {
+  "id": "06-ranking",
+  "caption": "Ranking: which project to launch first, with every factor explained",
+  "text": "The ranking engine tells the manager which project to launch first. Each score is split into crew availability, distance, payment, stock and urgency, so every decision is explainable.",
+  "dur": 12.173
+ },
+ {
+  "id": "07-pick",
+  "caption": "Warehouse: the shelf lights the slot, the box QR is checked",
+  "text": "In the warehouse, the picker taps a line and the shelf lights the exact slot. Three breakers look almost the same. Here the picker scans the thirty two amp breaker instead of the twenty amp one.",
+  "dur": 12.094625
+ },
+ {
+  "id": "08-wrongpick",
+  "caption": "Wrong look-alike breaker: red, nothing added, stock unchanged",
+  "text": "The slot turns red. Wrong item. Nothing is added and the stock does not move. With the right box, it is a match.",
+  "dur": 8.463563
+ },
+ {
+  "id": "09-approve",
+  "caption": "Stock moves only when the warehouse approves the cart",
+  "text": "Stock changes only when the cart is approved. When both warehouses are done, the carts merge and the project gets a unique box colour, printed on every label.",
+  "dur": 10.31825
+ },
+ {
+  "id": "10-dispatch",
+  "caption": "Dispatch with OR-Tools: vehicle, crew, rest rules, reasons",
+  "text": "Dispatch is planned by an optimisation engine: payload, seats, driving licence, an electrician on every crew, and twenty four hours of rest for drivers. Every choice comes with its reasons, and the manager approves the trip.",
+  "dur": 14.26275
+ },
+ {
+  "id": "11-crew",
+  "caption": "Crew phone app: gate check, departure, arrival",
+  "text": "The crew follows the mission on the phone. At the gate, crew cards, truck tag and kit tag are checked together. Departure and arrival are timestamped, with position only if the crew agrees.",
+  "dur": 11.154188
+ },
+ {
+  "id": "12-site",
+  "caption": "On site: before photo, install timer, after photo, return",
+  "text": "On site: a before photo, the install timer, an after photo, and back to the warehouse. Every step is recorded.",
+  "dur": 7.444813
+ },
+ {
+  "id": "13-map",
+  "caption": "Live map: vehicles and sites in real time",
+  "text": "The live map shows every vehicle and site in real time, on real streets of Sfax.",
+  "dur": 5.877438
+ },
+ {
+  "id": "14-purchasing",
+  "caption": "Purchasing: stock runway, reorder dates, supplier ranking",
+  "text": "Purchasing sees how long each item will last, what to order, and the latest date to order it, plus a supplier scorecard and inventory counts.",
+  "dur": 8.698688
+ },
+ {
+  "id": "15-close",
+  "caption": "Final check: 100%, after-sales, full audit trail",
+  "text": "Finally, the manager records the remaining payment. The project reaches one hundred percent and moves to after-sales, with a complete, timestamped history.",
+  "dur": 9.586875
+ },
+ {
+  "id": "16-outro",
+  "caption": "GPCOps: fewer errors, fewer wasted trips, full traceability",
+  "text": "In our month long simulation, GPCOps cut wrong picks by ninety five percent and idle crew hours by ninety seven percent. GPCOps: fewer errors, fewer wasted trips, and full traceability, from the first call to the warranty.",
+  "dur": 14.497875
+ }
+]
