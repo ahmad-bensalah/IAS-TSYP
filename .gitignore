@@ -10,3 +10,8 @@ frontend/dist/
 docs/screenshots/tmp/
 .pytest_cache/
 docs/video/*.webm
+.claude/
+.agents/
+skills-lock.json
+simulation/out/
+*.tsbuildinfo

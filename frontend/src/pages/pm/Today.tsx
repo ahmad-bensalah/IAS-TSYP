@@ -109,7 +109,7 @@ export default function Today() {
   return (
     <div className="max-w-[1500px] flex flex-col gap-5">
       <PageHeader title="Dashboard" context={day(new Date())}
-        action={<Button variant="primary" size="lg" icon={<Plus size={17} aria-hidden />} onClick={() => nav("/pm/new")}>New project</Button>} />
+        action={<Button variant="primary" size="lg" icon={<Plus size={17} aria-hidden />} onClick={() => nav("/pm/requests?new=1")}>New request</Button>} />
       {projects.error && <ErrorState error={projects.error} retry={projects.reload} />}
 
       <StatStrip items={[

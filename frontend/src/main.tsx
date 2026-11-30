@@ -9,7 +9,6 @@ import Login from "./pages/Login";
 import ArchivePage from "./pages/pm/Archive";
 import Dispatch from "./pages/pm/Dispatch";
 import LiveMap from "./pages/pm/LiveMap";
-import NewProject from "./pages/pm/NewProject";
 import ProjectDetail from "./pages/pm/ProjectDetail";
 import Ranking from "./pages/pm/Ranking";
 import Today from "./pages/pm/Today";
@@ -60,7 +59,7 @@ function App() {
           <Route path="/pm/requests" element={<Guard roles={["pm"]}><RequestsInbox /></Guard>} />
           <Route path="/visits" element={<Guard roles={["tech_eng"]}><Visits /></Guard>} />
           <Route path="/reviews" element={<Guard roles={["tech_mgr"]}><Reviews /></Guard>} />
-          <Route path="/pm/new" element={<Guard roles={["pm"]}><NewProject /></Guard>} />
+          <Route path="/pm/new" element={<Navigate to="/pm/requests?new=1" replace />} />
           <Route path="/pm/projects/:pid" element={<Guard roles={["pm"]}><ProjectDetail /></Guard>} />
           <Route path="/pm/ranking" element={<Guard roles={["pm"]}><Ranking /></Guard>} />
           <Route path="/pm/dispatch" element={<Guard roles={["pm"]}><Dispatch /></Guard>} />

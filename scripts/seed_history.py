@@ -29,7 +29,7 @@ TODAY = date.today()  # in-progress cards are placed around the day you run the 
 NOW = datetime.now().replace(second=0, microsecond=0)
 W1 = (34.7569, 10.7150)
 
-# Approximate coordinates of Sfax districts and nearby towns (see DECISIONS.md), with weights.
+# Approximate coordinates of Sfax districts and nearby towns, with weights.
 PLACES = {
     "Sfax ville": ((34.7406, 10.7603), 18), "Sakiet Ezzit": ((34.8000, 10.7600), 10),
     "Sakiet Eddaier": ((34.7950, 10.8000), 9), "Gremda": ((34.7900, 10.7200), 8),

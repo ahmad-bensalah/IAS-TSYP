@@ -1,15 +1,10 @@
-# GPCOps: project-card ERP for a solar installer in Sfax
+# GPCOps
 
-A student prototype for the IEEE IAS TSYP14 challenge. One **project card** travels from 0% to
-100% and then to the archive, and each person works on their own desk:
+Project-card ERP for Green Power Company, a solar installer in Sfax (IEEE IAS TSYP14).
+Clients request an installation, the site is studied, the kit is sized automatically, then one
+project card goes through warehouses, dispatch and installation to after-sales.
 
-- the **project manager** plans;
-- **two warehouses** pick by project ID only, with an LED shelf and QR check;
-- **purchasing** watches the stock runway;
-- **crews** follow the mission on their phone.
-
-**All data is simulated.** The brands and towns are real. People, plates, prices, stock and dates
-are invented. Hardware is simulated on screen as digital twins (`HARDWARE_MODE=fake`).
+Sample data only: people, prices, stock and dates are invented.
 
 ## Run it
 
@@ -43,37 +38,25 @@ Other commands:
 | Command | Does |
 |---|---|
 | `make test` | 35 backend tests: every transition, forbidden transitions, the engines, privacy, login, the full happy path |
-| `make e2e` | browser end-to-end tests (Playwright): full project life cycle (16 checks) and the client request flow (6 checks); needs `make demo` running and a fresh database |
+| `make e2e` | browser end-to-end tests (Playwright): full project life cycle (15 checks) and the client request flow (6 checks); needs `make demo` running and a fresh database |
 | `make simulate` | the December experiment: 100 seeds, CSV and charts in `simulation/out/` |
-| `node scripts/screenshots.cjs` | design QA screenshots at 1440 / 1024 / 390 px (servers running) |
 
 ## Client portal
 
 - Request an installation: http://localhost:5173/request
-- Track a request: http://localhost:5173/track (sample codes: SFX7Q2M9KA new, THY9C3L5WD visit planned, MDN2H7P4QE assistant, SKE5V1R8MF kit to review, AGR3K6W2ZT in progress)
-- Staff: E16 technical engineer (Site visits), E18 technical manager (Technical reviews); project manager has Requests. Password `gpc2026`.
-- AI checks of photos need `GROQ_API_KEY` in `.env`; without it, rule checks apply.
+- Track a request: http://localhost:5173/track (sample codes: SFX7Q2M9KA, THY9C3L5WD, MDN2H7P4QE, SKE5V1R8MF, AGR3K6W2ZT)
+- AI checks of bills and photos need `GROQ_API_KEY` in `.env`; without it, rule checks apply.
 
-## What is inside
+## Code map
 
 | Part | Where |
 |---|---|
-| State machine (one module, every transition) | `backend/app/state_machine.py` |
-| M1 compatibility, M2 ranking, M3 dispatch (OR-Tools), M4 forecast, M5 analytics | `backend/app/engines/` |
-| Engine constants (one place, editable on the admin page) | `backend/app/constants.py` |
-| Virtual shelf, gate, tower (same payloads as MQTT, appendix A) | `backend/app/services/hardware.py`, `frontend/src/hw/` |
-| GPS simulator | `backend/app/services/gps.py` |
-| Seed import and one year of simulated history | `backend/app/seed.py`, `scripts/seed_history.py` |
-| Design system and tokens | `design-system/MASTER.md`, `frontend/src/styles/tokens.css` |
-| Simulation experiment and report | `simulation/run.py`, `simulation/REPORT.md` |
-
-## Documents
-
-- [Demo script (5 minutes)](docs/demo-script.md)
-- [User manual, one page per role](docs/user-manual.md)
-- [Architecture and state diagrams](docs/architecture.md)
-- [API overview](docs/api.md) (full interactive docs at `/docs`)
-- [Design review](docs/design-review.md)
-- [Decisions and assumptions](DECISIONS.md)
-- [Simulation report](simulation/REPORT.md)
-- [Closing note: finished, simulated, missing](docs/closing-note.md)
+| API (FastAPI) | `backend/app/routers/` |
+| State machine | `backend/app/state_machine.py` |
+| Engines: M1 compatibility, M2 ranking, M3 dispatch, M4 forecast, M5 analytics, M8 sizing | `backend/app/engines/` |
+| Requests, assistant, AI checks | `backend/app/services/requests_flow.py`, `chatbot.py`, `llm.py` |
+| Hardware messages (shelf, gate, tower) | `backend/app/services/hardware.py` |
+| Constants | `backend/app/constants.py` |
+| Seed data and history | `data/seed/`, `backend/app/seed.py`, `scripts/seed_history.py` |
+| Frontend (React) | `frontend/src/` |
+| Simulation | `simulation/run.py` |

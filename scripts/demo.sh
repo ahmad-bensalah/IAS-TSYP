@@ -19,6 +19,5 @@ cat <<TXT
     E04 Purchasing  E16 Technical engineer  E18 Technical manager
     E07, E09, E12, E15 drivers   E08, E13 electricians
 
-  Demo script: docs/demo-script.md     Stop: Ctrl+C
 TXT
 wait

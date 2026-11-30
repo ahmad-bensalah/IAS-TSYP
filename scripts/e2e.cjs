@@ -51,23 +51,31 @@ function png() {
   await page.waitForURL("**/pm");
   ok(await seen(page.getByRole("heading", { name: "Dashboard" })), "manager signs in and lands on the dashboard");
 
-  // 2. New project with a wrong kit, then a correct one
-  await page.getByRole("button", { name: "New project" }).click();
-  await page.locator("#client").fill("E2E Client Sakiet");
-  await page.locator("#town").selectOption("Sakiet Ezzit");
-  await page.getByLabel("Quantity of PV-450").fill("0");
-  await page.getByRole("combobox", { name: "Add item" }).selectOption("PV-550");
-  await page.getByLabel("Quantity of PV-550").fill("10");
-  await page.waitForTimeout(600);
-  ok(await seen(page.getByText("Kit not compatible").first()), "wrong kit (10 × 550 W on 3.6 kW) is flagged before creation");
-  await page.getByLabel("Quantity of PV-550").fill("0");
-  await page.getByLabel("Quantity of PV-450").fill("8");
-  await page.waitForTimeout(600);
-  ok(await seen(page.getByText("Kit compatible").first()), "correct kit passes the check");
-  await page.getByRole("button", { name: "Create project" }).click();
-  await page.waitForURL("**/pm/projects/**");
-  const pid = page.url().split("/").pop();
-  ok(/^A\d{5}$/.test(pid), `project ${pid} created`);
+  // 2. A client phones: the manager registers the request; it follows the request flow to a project
+  await page.getByRole("button", { name: "New request" }).click();
+  await page.locator("#nn").fill("E2E Client Sakiet");
+  await page.locator("#np").fill("+216 22 333 444");
+  await page.locator("#na").fill("Route de Tunis km 9, Sakiet Ezzit");
+  const map = page.locator(".leaflet-container").last(); const mb = await map.boundingBox();
+  await page.mouse.click(mb.x + mb.width / 2 + 8, mb.y + mb.height / 2 - 6);
+  await page.getByRole("button", { name: "Register request" }).click();
+  const code = (await page.locator("p.mono.text-2xl").innerText()).trim();
+  ok(/^[A-Z0-9]{10}$/.test(code), `phone request registered, tracking code ${code}`);
+  const pm = await tokenFor("E01");
+  const rq = (await api("GET", "/requests", pm)).find((x) => x.tracking_code === code);
+  const tomorrow = new Date(Date.now() + 864e5).toISOString().slice(0, 10) + "T09:30:00";
+  await api("POST", `/requests/${rq.request_id}/accept`, pm, { engineer_id: "E16", visit_at: tomorrow });
+  await api("POST", `/visits/${rq.request_id}/submit`, await tokenFor("E16"), { info: {
+    consumption: { monthly_kwh: [380, 350, 330, 360, 420, 560, 680, 700, 520, 400, 360, 380], increase_pct: 0 },
+    property: { address: "Sakiet Ezzit", roof_type: "concrete", length_m: 10, width_m: 8, age_years: 6, condition: "good", shading: "none" },
+    electrical: { phase: "single", main_breaker_a: 32 }, preferences: { system: "grid", inverter_location: "Garage" },
+    documents: { ownership: true, cin: true, steg: true } } });
+  const pid = (await api("POST", `/requests/${rq.request_id}/approve`, await tokenFor("E18"))).project_id;
+  ok(/^A\d{5}$/.test(pid), `site survey sized the kit; technical manager approved; project ${pid} created`);
+  await page.goto(`${BASE}/pm/projects/${pid}`, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Propose launch date" }).first().click();
+  await page.getByRole("button", { name: "Propose date", exact: true }).click();
+  await page.waitForTimeout(800);
   await page.getByRole("button", { name: "Accept", exact: true }).click();
   await page.waitForTimeout(800);
   await page.getByRole("button", { name: "Send to warehouses" }).click();

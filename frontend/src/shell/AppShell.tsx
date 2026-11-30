@@ -184,7 +184,7 @@ function Palette({ items, onClose }: { items: NavItem[]; onClose: () => void }) 
   const { user } = useAuth();
   const results = useMemo(() => {
     const pages = items.map((it) => ({ label: it.label, hint: "Page", go: it.to }));
-    const extra = user!.app_role === "pm" ? [{ label: "New project", hint: "Action", go: "/pm/new" }] : [];
+    const extra = user!.app_role === "pm" ? [{ label: "New request", hint: "Action", go: "/pm/requests?new=1" }] : [];
     const id = q.trim().toUpperCase();
     const proj = user!.app_role === "pm" && /^A?\d{1,5}$/.test(id)
       ? [{ label: `Open project ${id.startsWith("A") ? id : "A" + id.padStart(5, "0")}`, hint: "Project", go: `/pm/projects/${id.startsWith("A") ? id : "A" + id.padStart(5, "0")}` }] : [];

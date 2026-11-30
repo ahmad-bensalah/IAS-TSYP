@@ -83,6 +83,16 @@ def list_requests(s: Session = Depends(get_session)):
     return [flow.staff_view(s, r) for r in s.exec(select(m.InstallRequest).order_by(m.InstallRequest.created_at.desc())).all()]
 
 
+@router.post("/requests", status_code=201)
+def register(body: RequestIn, user: m.Employee = Depends(require("pm")), s: Session = Depends(get_session)):
+    """A client who phones or walks in: the manager registers the request; it then follows the same flow."""
+    r = flow.create(s, body.name, body.phone, body.address, body.lat, body.lon)
+    s.add(m.RequestEvent(request_id=r.request_id, text=f"Registered by phone or at the office by {user.name}.", public=False,
+                         user_id=user.employee_id))
+    s.commit()
+    return {"tracking_code": r.tracking_code, "request_id": r.request_id}
+
+
 @router.get("/requests/engineers", dependencies=[Depends(require("pm"))])
 def engineers(s: Session = Depends(get_session)):
     return [{"employee_id": e.employee_id, "name": e.name} for e in s.exec(select(m.Employee).where(m.Employee.app_role == "tech_eng"))]

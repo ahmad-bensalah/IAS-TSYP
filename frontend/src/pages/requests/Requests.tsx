@@ -1,7 +1,7 @@
 // Client requests, staff side: manager inbox, technical engineer visits, technical manager reviews.
-import { Bot, CalendarClock, Check, CheckCircle2, ClipboardList, FileImage, HardHat, MapPin, OctagonX, Phone, ShieldCheck, Sparkles, Undo2 } from "lucide-react";
+import { Bot, CalendarClock, Check, CheckCircle2, ClipboardList, FileImage, HardHat, MapPin, OctagonX, Phone, Plus, ShieldCheck, Sparkles, Undo2 } from "lucide-react";
 import { Fragment, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError, getToken } from "../../lib/api";
 import { day, dayTime, isoDay, num } from "../../lib/format";
 import { useLiveRefresh } from "../../lib/live";
@@ -83,8 +83,18 @@ export function RequestsInbox() {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<ApiError | null>(null);
+  const [params, setParams] = useSearchParams();
+  const adding = params.get("new") === "1";
+  const [nf, setNf] = useState({ name: "", phone: "", address: "", lat: 34.7406, lon: 10.7603 });
+  const [picked, setPicked] = useState(false);
+  const [made, setMade] = useState<{ tracking_code: string; request_id: string } | null>(null);
   useLiveRefresh(["notification"], reload);
   const rows = data ?? [];
+  const register = async () => {
+    setBusy(true); setErr(null);
+    try { setMade(await api<any>("/requests", { body: nf })); reload(); } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
+  };
+  const closeNew = () => { setParams({}); setMade(null); setPicked(false); setNf({ name: "", phone: "", address: "", lat: 34.7406, lon: 10.7603 }); };
   const list = rows.filter((r) => (tab === "new" ? r.status === "SUBMITTED" : tab === "study" ? ["SURVEY_SCHEDULED", "CHATBOT", "INFO_COMPLETE", "KIT_PROPOSED"].includes(r.status) : ["APPROVED", "REJECTED"].includes(r.status)));
   const r = rows.find((x) => x.request_id === open);
   const act = async (fn: () => Promise<any>, ok: string) => {
@@ -93,7 +103,8 @@ export function RequestsInbox() {
   };
   return (
     <div className="max-w-[1400px] flex flex-col gap-5">
-      <PageHeader title="Client requests" context="Requests from the client portal. Within 100 km of Sfax a technical engineer visits; further away the assistant collects the information." />
+      <PageHeader title="Client requests" context="Every project starts here. Within 100 km of Sfax a technical engineer visits; further away the assistant collects the information."
+        action={<Button variant="primary" size="lg" icon={<Plus size={17} aria-hidden />} onClick={() => setParams({ new: "1" })}>New request</Button>} />
       {error && <ErrorState error={error} retry={reload} />}
       <StatStrip items={[
         { icon: <ClipboardList size={20} aria-hidden />, label: "New requests", value: data ? rows.filter((x) => x.status === "SUBMITTED").length : "…", tone: rows.some((x) => x.status === "SUBMITTED") ? "risk" : undefined },
@@ -117,6 +128,29 @@ export function RequestsInbox() {
             <span className="justify-self-end"><StatusChip s={x.status} /></span>
           </button>))}
       </section>
+
+      <Drawer open={adding} title="New request (phone or office)" onClose={closeNew}
+        footer={made ? <Button variant="primary" onClick={closeNew}>Done</Button> :
+          <Button variant="primary" loading={busy} disabled={!picked || nf.name.length < 3 || nf.phone.length < 8} onClick={register}>Register request</Button>}>
+        {made ? (
+          <div className="flex flex-col gap-4">
+            <p className="text-lg font-semibold flex items-center gap-2"><CheckCircle2 className="text-ok" aria-hidden />Request {made.request_id} registered</p>
+            <p>Give the client this tracking code. They follow every step at <span className="mono">/track</span>.</p>
+            <p className="mono text-2xl tracking-wider rounded-lg bg-paper p-4 text-center">{made.tracking_code}</p>
+            <p className="text-sm text-muted">It is now in the New tab: accept it to plan the visit or start the assistant.</p>
+          </div>) : (
+          <div className="flex flex-col gap-4">
+            {err && <ErrorState error={err} />}
+            <p className="text-sm text-muted">For a client who calls or comes to the office. The request follows the same path as the portal: acceptance, site study, automatic kit, technical approval, then the project.</p>
+            <Field label="Client name" htmlFor="nn"><Input id="nn" value={nf.name} onChange={(e) => setNf({ ...nf, name: e.target.value })} /></Field>
+            <Field label="Phone" htmlFor="np"><Input id="np" type="tel" placeholder="+216 22 333 444" value={nf.phone} onChange={(e) => setNf({ ...nf, phone: e.target.value })} /></Field>
+            <Field label="Address" htmlFor="na"><Input id="na" value={nf.address} onChange={(e) => setNf({ ...nf, address: e.target.value })} /></Field>
+            <Field label="Location" hint={picked ? `Pin at ${nf.lat.toFixed(4)}, ${nf.lon.toFixed(4)}` : "Click the map to place the pin."}>
+              <MapView height={240} center={[nf.lat, nf.lon]} zoom={9} onPick={(lat, lon) => { setNf((x) => ({ ...x, lat, lon })); setPicked(true); }}
+                points={[{ id: "pin", lat: nf.lat, lon: nf.lon, kind: "project", label: "Client home", selected: true }]} />
+            </Field>
+          </div>)}
+      </Drawer>
 
       <Drawer open={!!r} title={r ? `Request ${r.request_id}` : ""} onClose={() => setOpen(null)}
         footer={r?.status === "SUBMITTED" && <>
