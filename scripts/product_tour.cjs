@@ -8,6 +8,7 @@ const { chromium } = require("playwright");
 const BASE = process.env.BASE || "http://localhost:5173";
 const OUT = process.argv[2] || "tour";
 const SHOTS = process.argv.includes("--shots");
+const SNAP = process.env.SNAP || ""; // clean screenshots for the report (no captions, 2x)
 const STOP = process.env.STOP || "";
 const ASSETS = path.join(__dirname, "scenario-assets");
 const ACC = Object.fromEntries(fs.readFileSync(path.join(__dirname, "..", "data", "accounts.csv"), "utf8").trim().split(/\r?\n/).slice(1)
@@ -29,7 +30,7 @@ const CLIENT = { name: "Sami Gharbi", phone: "+216 22 456 789", address: "Sayada
     return r.json();
   };
 
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "en-US",
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "en-US", deviceScaleFactor: SNAP ? 2 : 1,
     ...(SHOTS ? {} : { recordVideo: { dir: OUT, size: { width: 1280, height: 800 } } }) });
   await ctx.addInitScript(() => { localStorage.setItem("gpc.lang", "en"); });
   const main = await ctx.newPage();
@@ -38,7 +39,7 @@ const CLIENT = { name: "Sami Gharbi", phone: "+216 22 456 789", address: "Sayada
   main.on("pageerror", (e) => console.log("PAGE ERROR", e.message));
   const wait = (ms) => page.waitForTimeout(SHOTS ? Math.min(ms, 400) : ms);
   let cap = "", shot = 0;
-  const paint = () => main.evaluate((t) => {
+  const paint = () => SNAP ? Promise.resolve() : main.evaluate((t) => {
     let el = document.getElementById("__cap");
     if (!t) { el?.remove(); return; }
     if (!el) {
@@ -53,6 +54,7 @@ const CLIENT = { name: "Sami Gharbi", phone: "+216 22 456 789", address: "Sayada
   main.on("framenavigated", () => setTimeout(paint, 300));
   const say = async (t, ms = 2500) => { cap = t; await paint(); await wait(ms); if (SHOTS) await page.screenshot({ path: path.join(OUT, `${String(++shot).padStart(3, "0")}.png`) }); };
   const snap = async (name) => { if (SHOTS) await page.screenshot({ path: path.join(OUT, `${String(++shot).padStart(3, "0")}-${name}.png`) }); };
+  const capture = async (name) => { if (SNAP) { fs.mkdirSync(SNAP, { recursive: true }); await page.waitForTimeout(600); await page.screenshot({ path: path.join(SNAP, `${name}.png`) }); } };
   const settle = async () => { await page.waitForLoadState("networkidle").catch(() => {}); await paint(); };
   const go = async (url) => { await page.goto(BASE + url, { waitUntil: "networkidle" }); await paint(); };
   const scroll = async (loc, block = "center") => { await loc.first().evaluate((e, b) => e.scrollIntoView({ behavior: "smooth", block: b }), block).catch(() => {}); await wait(900); };
@@ -88,7 +90,7 @@ const CLIENT = { name: "Sami Gharbi", phone: "+216 22 456 789", address: "Sayada
   const phoneOn = async (title) => {
     cap = "";
     await main.setContent(BACKDROP(title));
-    phoneCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, locale: "en-US",
+    phoneCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, locale: "en-US", deviceScaleFactor: SNAP ? 2 : 1,
       ...(SHOTS ? {} : { recordVideo: { dir: path.join(OUT, "phone"), size: { width: 390, height: 844 } } }) });
     await phoneCtx.addInitScript(() => { localStorage.setItem("gpc.lang", "en"); });
     page = await phoneCtx.newPage();
@@ -182,6 +184,7 @@ const CLIENT = { name: "Sami Gharbi", phone: "+216 22 456 789", address: "Sayada
     await say("Now the real STEG electricity bill: the AI reads the consumption printed on it", 1000);
     await photo("steg-bill.jpg");
     await wait(1500);
+    await capture("chat");
     await say("Questions are answered at any step, with fixed and checked answers", 800);
     await answer("Which documents do I need to prepare?");
     await say("A quote request in any language gets the link to our website", 800);
@@ -209,6 +212,7 @@ const CLIENT = { name: "Sami Gharbi", phone: "+216 22 456 789", address: "Sayada
     await say("Kits to review: from the assistant or from an engineer's site visit", 3000);
     await click(page.getByText(CLIENT.name).first(), 2000);
     await say("The kit sized by the engine: panels, inverter, protections, and why each choice", 4000);
+    await capture("review");
     const drawer = page.getByRole("dialog");
     await drawer.evaluate((d) => { const sc = [...d.querySelectorAll("*")].find((e) => e.scrollHeight > e.clientHeight + 50 && getComputedStyle(e).overflowY !== "visible"); if (sc) sc.scrollBy({ top: 650, behavior: "smooth" }); }).catch(() => {});
     await say("Everything the assistant collected, with the AI checks and the photos", 4500);
@@ -225,6 +229,7 @@ const CLIENT = { name: "Sami Gharbi", phone: "+216 22 456 789", address: "Sayada
     const q = page.getByRole("region", { name: "Your quotation" });
     await scroll(q, "start");
     await say("His quotation: price with VAT, yearly savings and payback", 4000);
+    await capture("quote");
     await click(page.getByText("Show the equipment list"), 2500);
     await scroll(page.getByText("How will you pay?"), "center");
     await say("Three ways to pay: cash, bank loan, or PROSOL Elec with the ANME subsidy", 3000);
@@ -263,6 +268,7 @@ const CLIENT = { name: "Sami Gharbi", phone: "+216 22 456 789", address: "Sayada
     await click(page.getByText(new RegExp(`New project ${pid}`)).first(), 2000);
     await settle();
     await say(`Project ${pid}: one card from the request to the warranty`, 3500);
+    await capture("project");
     await say("Far from Sfax and paid in full: it could be installed alone. First, the STEG file", 3500);
     const af = page.locator("#pd-admin");
     await scroll(af);
@@ -276,6 +282,7 @@ const CLIENT = { name: "Sami Gharbi", phone: "+216 22 456 789", address: "Sayada
     await click(page.getByRole("link", { name: "Regions" }).first(), 1500);
     await settle();
     await say("Regional planning: every far project, with its payment and the reason it waits", 4000);
+    await capture("regions");
     await say("Sousse (A00010) was paid 50% and waited for a fully paid partner within 100 km. Sayada is 33 km away", 4500);
     const grp = page.getByText(/projects are ready for regional installation planning/).first();
     await click(grp, 2500);
@@ -364,6 +371,7 @@ const CLIENT = { name: "Sami Gharbi", phone: "+216 22 456 789", address: "Sayada
     await click(page.getByRole("button", { name: "Enter code" }), 1200);
     await say("The right box: accepted", 800);
     await click(codeBtn(ln.sku), 2500);
+    await capture("picking");
     await finishCart(W2);
     await say("Every line picked and checked: he approves the cart, and only now the stock changes", 1000);
     await approveInUi();
@@ -404,12 +412,14 @@ const CLIENT = { name: "Sami Gharbi", phone: "+216 22 456 789", address: "Sayada
     await say("Dispatch: the engine assigns a vehicle, a driver and an electrician to each trip", 3500);
     await click(page.getByRole("button", { name: "Why?" }).first(), 3000);
     await say("Every choice is explained: load, distance, driver rest, crew skills", 3500);
+    await capture("dispatch");
     await page.keyboard.press("Escape"); await wait(800);
     await click(page.getByRole("button", { name: "Approve trip" }).first(), 2500);
     const d2 = await api("GET", `/projects/${pid}`, PM);
     trip = d2.dispatches.find((d) => d.status === "approved");
     await go(`/delivery/${d2.delivery_notes[0].number}`);
     await say("A delivery note is generated for the trip: every line to check on site, to print or sign", 4500);
+    await capture("delivery");
     await go("/pm/map");
     await say("Live map: trucks, crews and sites", 3500);
     await signOut();
@@ -429,6 +439,7 @@ const CLIENT = { name: "Sami Gharbi", phone: "+216 22 456 789", address: "Sayada
       await click(page.getByRole("button", { name: new RegExp(`^${ref}$`) }), 500);
     }
     await wait(1500);
+    await capture("crew-gate");
     await say("Departure from the warehouse and arrival on site are time-stamped", 800);
     await click(page.getByRole("button", { name: "Record departure" }), 1500);
     await click(page.getByRole("button", { name: "I have arrived" }), 1500);
@@ -447,6 +458,7 @@ const CLIENT = { name: "Sami Gharbi", phone: "+216 22 456 789", address: "Sayada
     await typeIn(page.locator("#tdc"), "384", 60); await typeIn(page.locator("#tins"), "0.4", 60); await typeIn(page.locator("#tea"), "12", 60);
     for (const c of checks) { await page.getByLabel(c).check(); await wait(250); }
     await click(page.getByRole("button", { name: "Save test report" }), 3000);
+    await capture("crew-tests");
     await say("Fixed and measured again: the tests pass", 800);
     await page.locator("#tins").fill(""); await typeIn(page.locator("#tins"), "28", 60);
     for (const c of checks) await page.getByLabel(c).check();
@@ -505,6 +517,7 @@ const CLIENT = { name: "Sami Gharbi", phone: "+216 22 456 789", address: "Sayada
     await signIn(HRID, "Imen Kammoun, human resources");
     await say("Every commitment is timed by the app: departure, before photo on site, site visit, cart preparation", 4500);
     await say("Each employee gets a score: the share on time, minus a penalty for the average delay", 4000);
+    await capture("hr");
     for (const t of ["Drivers and installers", "Technical engineers", "Warehouses", "Everyone"]) {
       await say(t === "Everyone" ? "One ranking for every team" : `Filter: ${t.toLowerCase()}`, 300);
       await click(page.getByRole("button", { name: t, exact: true }), 1800);
@@ -537,6 +550,7 @@ const CLIENT = { name: "Sami Gharbi", phone: "+216 22 456 789", address: "Sayada
     const allow = page.getByRole("button", { name: "Allow position at arrival" });
     if (await allow.count()) await click(allow, 1500);
     await say("On his phone, Hichem sees his own score, his run and his bonus: the same figures as HR", 4500);
+    await capture("hr-phone");
     await click(page.getByRole("button", { name: /Notifications/ }), 3500);
     await page.keyboard.press("Escape"); await wait(500);
     await signOut();
