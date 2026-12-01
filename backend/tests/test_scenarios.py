@@ -209,11 +209,25 @@ def test_photo_upload_rejects_non_images(client, session):
 
 # ---------------------------------------------------------------- login
 def test_login_requires_the_right_password(client, session):
-    assert client.post("/api/auth/login", json={"employee_id": "E01", "password": "wrong"}).status_code == 401
-    assert client.post("/api/auth/login", json={"employee_id": "E99", "password": "gpc2026"}).status_code == 401
-    assert client.post("/api/auth/login", json={"employee_id": "E01"}).status_code == 422
-    r = client.post("/api/auth/login", json={"employee_id": "E01", "password": "gpc2026"})
-    assert r.status_code == 200 and "password" not in r.text
+    email = session.get(m.Employee, "E01").email
+    assert email == "mohamed.trabelsi.pm@gpc.com"
+    assert session.get(m.Employee, "E19").email == "ahmad.bensalah.pm@gpc.com"
+    assert client.post("/api/auth/login", json={"email": email, "password": "wrong"}).status_code == 401
+    assert client.post("/api/auth/login", json={"email": "nobody.x.pm@gpc.com", "password": "gpc2026"}).status_code == 401
+    assert client.post("/api/auth/login", json={"email": email}).status_code == 422
+    r = client.post("/api/auth/login", json={"email": email.upper(), "password": "gpc2026"})
+    assert r.status_code == 200 and "password" not in r.text and r.json()["user"]["app_role"] == "pm"
     stored = session.get(m.Employee, "E01").password_hash
     assert stored.startswith("pbkdf2_sha256$") and "gpc2026" not in stored
-    assert all("password" not in k for u in client.get("/api/auth/users").json() for k in u)
+    assert client.get("/api/auth/users").status_code in (404, 405)  # no public list of staff
+
+
+def test_failed_sign_ins_are_limited_but_good_ones_are_not(client, session):
+    from app.routers import auth
+    auth._hits.clear()
+    email = session.get(m.Employee, "E01").email
+    for _ in range(25):
+        assert client.post("/api/auth/login", json={"email": email, "password": "gpc2026"}).status_code == 200
+    codes = [client.post("/api/auth/login", json={"email": email, "password": "bad"}).status_code for _ in range(12)]
+    assert codes[:10] == [401] * 10 and codes[10:] == [429, 429]
+    auth._hits.clear()

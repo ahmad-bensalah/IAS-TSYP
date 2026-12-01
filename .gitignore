@@ -15,3 +15,4 @@ docs/video/*.webm
 skills-lock.json
 simulation/out/
 *.tsbuildinfo
+data/accounts.csv

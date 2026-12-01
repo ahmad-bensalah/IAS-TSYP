@@ -437,7 +437,8 @@ def extend_catalogue_and_staff(s: Session):
                          rated_w=6000 if sku == "INV-T6" else 10000 if sku == "INV-T10" else None))
     for eid, name, role, app_role in [("E16", "Yosra Ghariani", "Technical engineer", "tech_eng"),
                                       ("E17", "Hamza Abdelkefi", "Technical engineer", "tech_eng"),
-                                      ("E18", "Leila Frikha", "Technical manager", "tech_mgr")]:
+                                      ("E18", "Leila Frikha", "Technical manager", "tech_mgr"),
+                                      ("E19", "Ahmad Ben Salah", "Project manager", "pm")]:
         if not s.get(m.Employee, eid):
             s.add(m.Employee(employee_id=eid, name=name, role=role, team="Technical", licence="B", home_town="Sfax",
                              hire_date=date(2022, 9, 1), performance_score_start=80, app_role=app_role,
@@ -508,7 +509,10 @@ def run(s: Session):
     b.tags(active)
     seed_requests(s, active)
     s.commit()
-    return {"completed": len(done), "in_progress": len(active)}
+    from app.accounts import assign
+    accounts = assign(s)
+    s.commit()
+    return {"completed": len(done), "in_progress": len(active), "accounts": accounts}
 
 
 if __name__ == "__main__":

@@ -1,5 +1,10 @@
 // Browser check of the request flow: client request -> manager accepts -> engineer survey -> technical manager approves.
 const { chromium } = require("playwright");
+const fs = require("fs");
+const path = require("path");
+// Staff accounts written by the database reset (data/accounts.csv, git-ignored).
+const ACC = Object.fromEntries(fs.readFileSync(path.join(__dirname, "..", "data", "accounts.csv"), "utf8").trim().split(/\r?\n/).slice(1)
+  .map((l) => l.split(",")).map(([id, , , email, password]) => [id, { email, password }]));
 const BASE = process.env.BASE || "http://localhost:5173";
 let n = 0; const ok = (c, w) => { n++; if (!c) { console.error(`✗ ${n}. ${w}`); process.exit(1); } console.log(`✓ ${n}. ${w}`); };
 const seen = (l) => l.waitFor({ timeout: 8000 }).then(() => true).catch(() => false);
@@ -8,7 +13,7 @@ const WHO = `Nour Test ${Date.now() % 100000}`;
   const b = await chromium.launch(); const page = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   const errors = []; page.on("pageerror", (e) => errors.push(e.message));
   const as = async (id, url) => {
-    const t = (await (await page.request.post(`${BASE}/api/auth/login`, { data: { employee_id: id, password: "gpc2026" } })).json()).token;
+    const t = (await (await page.request.post(`${BASE}/api/auth/login`, { data: ACC[id] })).json()).token;
     await page.goto(BASE + "/login"); await page.evaluate((x) => sessionStorage.setItem("gpc.token", x), t);
     await page.goto(BASE + url, { waitUntil: "networkidle" });
   };
