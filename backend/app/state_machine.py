@@ -22,7 +22,7 @@ from .engines.m1_compat import check_kit
 from .seed import BOX_COLORS, PROGRESS
 from .services.bus import notify, publish
 
-ALL_ROLES = {"pm", "wh1", "wh2", "purchasing", "commercial", "hr", "crew", "tech_eng", "tech_mgr"}
+ALL_ROLES = {"pm", "wh1", "wh2", "purchasing", "commercial", "hr", "crew", "tech_eng", "tech_mgr", "admin", "finance"}
 MID_FLOW = {"STOCK_REQUESTED", "PARTIAL_PICKED", "MERGED", "DISPATCH_APPROVED", "LOADED", "ON_SITE", "INSTALLED"}
 ACTIVE = MID_FLOW | {"NEW", "DATE_PROPOSED", "ACCEPTED"}
 
@@ -265,8 +265,11 @@ def _final_check(s, p, user, kw):
     from .services.admin_file import done_steps
     if "meter_installed" not in done_steps(s, p.project_id):
         raise TransitionError("STEG reception and the meter installation must be recorded first (administrative file).", status=409)
-    if not kw.get("remaining_payment_received"):
-        raise TransitionError("Record the remaining payment before the final check.", status=422)
+    from .services.finance import recompute, totals
+    recompute(s, p)
+    if p.payment_pct < 100:
+        t = totals(s, p)
+        raise TransitionError(f"The balance is not validated yet: {t['outstanding_tnd']:.0f} TND outstanding. Finance must validate the payment first.", status=409)
     p.remaining_paid = True
     dsp = active_dispatch(s, p.project_id)
     if dsp:
@@ -275,8 +278,7 @@ def _final_check(s, p, user, kw):
     t = date.today()
     y, mo = divmod(t.month - 1 + months, 12)
     p.warranty_end = date(t.year + y, mo + 1, min(t.day, 28))
-    paid = 100 - p.payment_pct
-    return f"Final check passed. Remaining payment {paid}% recorded. Warranty until {p.warranty_end}"
+    return f"Final check passed. Payments complete (validated by finance). Warranty until {p.warranty_end}"
 
 
 def _after_sales(s, p, user, kw):

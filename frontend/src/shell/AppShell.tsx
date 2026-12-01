@@ -24,8 +24,6 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: "/pm/dispatch", label: "Dispatch", icon: I(Route) },
     { to: "/pm/map", label: "Live map", icon: I(Map) },
     { to: "/pm/archive", label: "After-sales", icon: I(Archive) },
-    { to: "/pm/users", label: "Users", icon: I(UsersIcon) },
-    { to: "/pm/admin", label: "Admin", icon: I(Settings2) },
   ],
   wh1: [{ to: "/warehouse", label: "Pick queue", icon: I(PackageCheck), end: true },
     { to: "/warehouse/count", label: "Cycle count", icon: I(ClipboardList) }],
@@ -41,6 +39,9 @@ export const NAV: Record<Role, NavItem[]> = {
   commercial: [], hr: [],
   tech_eng: [{ to: "/visits", label: "Site visits", icon: I(HardHat), end: true }],
   tech_mgr: [{ to: "/reviews", label: "Technical reviews", icon: I(ShieldCheck), end: true }],
+  admin: [{ to: "/admin/users", label: "Users", icon: I(UsersIcon), end: true },
+    { to: "/admin/settings", label: "Settings", icon: I(Settings2) }],
+  finance: [{ to: "/finance", label: "Payments", icon: I(Gauge), end: true }],
 };
 
 function WarehouseMark({ role }: { role: Role }) {

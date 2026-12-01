@@ -15,9 +15,10 @@ from ..db import get_session
 from ..passwords import hash_password
 
 router = APIRouter(prefix="/api/admin/users", tags=["users"])
-ADMIN = require("pm")
+ADMIN = require("admin")
 TEAM = {"pm": "Management", "wh1": "Stock", "wh2": "Stock", "purchasing": "Purchasing", "crew": "Field",
-        "tech_eng": "Technical", "tech_mgr": "Technical", "commercial": "Sales", "hr": "HR"}
+        "tech_eng": "Technical", "tech_mgr": "Technical", "commercial": "Sales", "hr": "HR",
+        "admin": "Management", "finance": "Finance"}
 ROLES = "^(" + "|".join(ROLE_TAG) + ")$"
 
 

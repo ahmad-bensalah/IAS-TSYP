@@ -118,6 +118,10 @@ def create_project(body: ProjectIn, user: m.Employee = PM, s: Session = Depends(
             s.add(m.ProjectLine(project_id=pid, sku=k, qty=q))
     s.add(m.Event(project_id=pid, type="created", user_id=user.employee_id, to_state="NEW",
                   detail=f"Project created from template {body.template_id}"))
+    if body.payment_pct and body.contract_value_tnd:  # payment received before the project was entered
+        s.add(m.Payment(project_id=pid, amount_tnd=round(body.contract_value_tnd * body.payment_pct / 100, 1), kind="deposit", method="transfer",
+                        recorded_by=user.employee_id, status="validated", validated_by="import", validated_at=m.utcnow(),
+                        note="recorded at creation"))
     if p.steg_status == "approved":  # STEG file already done outside the app
         for step in ("file_ready", "submitted", "steg_approved"):
             s.add(m.AdminStep(project_id=pid, step=step, user_id=user.employee_id, note="recorded at creation"))

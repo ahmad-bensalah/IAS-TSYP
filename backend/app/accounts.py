@@ -18,7 +18,8 @@ from .config import settings
 from .passwords import hash_password
 
 ROLE_TAG = {"pm": "pm", "wh1": "wh1", "wh2": "wh2", "purchasing": "purchasing", "crew": "crew",
-            "tech_eng": "tech", "tech_mgr": "techmgr", "commercial": "commercial", "hr": "hr"}
+            "tech_eng": "tech", "tech_mgr": "techmgr", "commercial": "commercial", "hr": "hr",
+            "admin": "admin", "finance": "finance"}
 DOMAIN = "gpc.com"
 
 

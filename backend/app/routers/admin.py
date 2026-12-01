@@ -10,10 +10,11 @@ from ..db import get_session
 from ..services import gps, hardware
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
-PM = Depends(require("pm"))
+PM = Depends(require("admin"))  # settings, hardware, rules: administrator
+READ = Depends(require("admin", "pm"))  # the PM reads weights and rules (ranking page)
 
 
-@router.get("/settings", dependencies=[PM])
+@router.get("/settings", dependencies=[READ])
 def get_settings(s: Session = Depends(get_session)):
     return [r.model_dump() for r in s.exec(select(m.Setting).order_by(m.Setting.group, m.Setting.key)).all()]
 
@@ -63,6 +64,6 @@ def gps_speed(body: SpeedIn):
     return gps.speedup
 
 
-@router.get("/rules", dependencies=[PM])
+@router.get("/rules", dependencies=[READ])
 def rules(s: Session = Depends(get_session)):
     return [r.model_dump() for r in s.exec(select(m.Rule)).all()]

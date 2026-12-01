@@ -1,7 +1,7 @@
 import { createContext, ReactNode, useContext, useEffect, useState } from "react";
 import { api, getToken, setToken } from "./api";
 
-export type Role = "pm" | "wh1" | "wh2" | "purchasing" | "commercial" | "hr" | "crew" | "tech_eng" | "tech_mgr";
+export type Role = "pm" | "wh1" | "wh2" | "purchasing" | "commercial" | "hr" | "crew" | "tech_eng" | "tech_mgr" | "admin" | "finance";
 export interface User { employee_id: string; name: string; role: string; app_role: Role; is_driver: boolean;
   electrician_certified: boolean; gps_consent: boolean; email?: string; must_change_password?: boolean }
 
@@ -10,7 +10,7 @@ interface Ctx { user: User | null; loading: boolean; login: (email: string, pass
 const AuthCtx = createContext<Ctx>(null!);
 
 export const HOME: Record<Role, string> = { pm: "/pm", wh1: "/warehouse", wh2: "/warehouse", purchasing: "/purchasing",
-  crew: "/crew", commercial: "/unavailable", hr: "/unavailable", tech_eng: "/visits", tech_mgr: "/reviews" };
+  crew: "/crew", commercial: "/unavailable", hr: "/unavailable", tech_eng: "/visits", tech_mgr: "/reviews", admin: "/admin/users", finance: "/finance" };
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);

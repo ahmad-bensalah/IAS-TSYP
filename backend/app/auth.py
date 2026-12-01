@@ -13,7 +13,7 @@ from .config import settings
 from .db import get_session
 from .models import Employee
 
-ROLES = {"pm", "wh1", "wh2", "purchasing", "commercial", "hr", "crew", "tech_eng", "tech_mgr"}
+ROLES = {"pm", "wh1", "wh2", "purchasing", "commercial", "hr", "crew", "tech_eng", "tech_mgr", "admin", "finance"}
 ALGO = "HS256"
 
 

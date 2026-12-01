@@ -19,9 +19,8 @@ const seen = (l) => l.waitFor({ timeout: 8000 }).then(() => true).catch(() => fa
     await page.getByRole("button", { name: "Sign in" }).click();
   };
   const who = `Salma Test${Date.now() % 100000}`;
-  await signIn(ACC.E19.email, ACC.E19.password);
-  await page.waitForURL("**/pm");
-  await page.getByRole("link", { name: "Users" }).click();
+  await signIn(ACC.E20.email, ACC.E20.password);
+  await page.waitForURL("**/admin/users");
   ok(await seen(page.getByText("ahmad.bensalah.pm@gpc.com")), "administrator sees the users list");
   await shot("users-list.png");
   await page.getByRole("button", { name: "New user" }).click();

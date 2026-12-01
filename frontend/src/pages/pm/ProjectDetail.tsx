@@ -28,7 +28,6 @@ export default function ProjectDetail() {
   const [busy, setBusy] = useState(false);
   const [actErr, setActErr] = useState<ApiError | null>(null);
   const [date, setDate] = useState("");
-  const [paid, setPaid] = useState(false);
   const [inc, setInc] = useState({ type: "", description: "" });
   useLiveRefresh(["project"], reload);
 
@@ -91,7 +90,7 @@ export default function ProjectDetail() {
         </div>
         <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-px bg-line rounded-lg overflow-hidden mt-5 border border-line">
           {([["Launch", p.launch_date ? day(p.launch_date) : "Not proposed"], ["Requested", day(p.requested_date)],
-            ["Payment", `${p.payment_pct}% paid${p.remaining_paid ? ", rest received" : ""}`], ["Contract", tnd(p.contract_value_tnd)],
+            ["Payment", `${p.payment_pct}% paid (validated)`], ["Contract", tnd(p.contract_value_tnd)],
             ["Kit", `${num(p.weight_kg)} kg · ${num(p.km)} km`],
             p.warranty_end ? ["Warranty", `until ${dayYear(p.warranty_end)}`] : ["Box colour", p.box_color ? <BoxSwatch color={p.box_color} /> : "At merge"]] as [string, any][]).map(([k, v]) => (
             <div key={k} className="bg-surface px-4 py-3 min-w-0"><p className="text-xs text-muted">{k}</p><div className="font-medium truncate">{v}</div></div>))}
@@ -141,6 +140,7 @@ export default function ProjectDetail() {
 
         <div className="flex flex-col gap-4 min-w-0">
           <AdminFile pid={p.project_id} onChange={reload} />
+          <Payments pid={p.project_id} contract={p.contract_value_tnd} onChange={reload} />
           <Panel title="Warehouse carts" id="pd-carts" bodyClass="p-0">
             {p.carts.length === 0 ? <Empty art="box" title="No carts yet." body="Carts are created when you send the card to the warehouses." /> : (
               <ul>{p.carts.map((c: any) => (
@@ -195,13 +195,11 @@ export default function ProjectDetail() {
       </Dialog>
 
       <Dialog open={dlg === "final"} title={`Final check for ${p.project_id}`} onClose={() => setDlg(null)}
-        actions={<><Button onClick={() => setDlg(null)}>Cancel</Button><Button variant="primary" disabled={!paid} loading={busy}
-          onClick={() => run("final_check", { remaining_payment_received: true })}>Close project</Button></>}>
+        actions={<><Button onClick={() => setDlg(null)}>Cancel</Button><Button variant="primary" disabled={p.payment_pct < 100} loading={busy}
+          onClick={() => run("final_check", {})}>Close project</Button></>}>
         {actErr && <div className="mb-3"><ErrorState error={actErr} /></div>}
-        <p className="mb-3">The client paid {p.payment_pct}% up front. Confirm the remaining {100 - p.payment_pct}% ({tnd(p.contract_value_tnd * (100 - p.payment_pct) / 100)}) is received.
-          The card then moves to after-sales for the warranty period.</p>
-        <label className="flex items-center gap-2 h-10 cursor-pointer"><input type="checkbox" className="w-4 h-4 accent-[var(--brand)]" checked={paid} onChange={(e) => setPaid(e.target.checked)} />
-          Remaining payment received</label>
+        <p className="mb-3">{p.payment_pct >= 100 ? "All payments are validated by finance." : `Validated payments: ${p.payment_pct}%. Finance must validate the balance before the project can be closed.`}</p>
+        <p className="text-sm text-muted">The card then moves to after-sales for the warranty period.</p>
       </Dialog>
 
       <Dialog open={dlg === "archive"} title={`Archive ${p.project_id}`} onClose={() => setDlg(null)}
@@ -259,6 +257,55 @@ function AdminFile({ pid, onChange }: { pid: string; onChange: () => void }) {
             <Field label="Reference or note (optional)" htmlFor="afn"><Input id="afn" value={note} onChange={(e) => setNote(e.target.value)} placeholder="STEG file no." /></Field>
             <Button variant="primary" loading={busy} onClick={record}>{`Record: ${next.label}`}</Button></>
             : <p className="text-sm text-muted">{`Next: ${next.label}. Possible after the installation and passed electrical tests.`}</p>}
+        </div>)}
+    </Panel>
+  );
+}
+
+const PAY_KIND: Record<string, string> = { deposit: "Deposit", balance: "Balance", bank_loan: "Bank loan", subsidy: "ANME subsidy", other: "Other" };
+
+/** Payments of the project: recorded here when received, counted once finance validates them. */
+function Payments({ pid, contract, onChange }: { pid: string; contract: number; onChange: () => void }) {
+  const { data, reload } = useFetch<any[]>(`/finance/payments?project_id=${pid}`);
+  const [f, setF] = useState({ amount: "", method: "transfer", reference: "" });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<ApiError | null>(null);
+  useLiveRefresh(["notification"], () => { reload(); onChange(); });
+  const rows = data ?? [];
+  const valid = rows.filter((x) => x.status === "validated").reduce((a, x) => a + x.amount_tnd, 0);
+  const pend = rows.filter((x) => x.status === "pending").reduce((a, x) => a + x.amount_tnd, 0);
+  const add = async () => {
+    setBusy(true); setErr(null);
+    try { await api("/finance/payments", { body: { project_id: pid, amount_tnd: Number(f.amount.replace(",", ".")), kind: "balance", method: f.method, reference: f.reference } });
+      setF({ amount: "", method: "transfer", reference: "" }); reload(); }
+    catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
+  };
+  return (
+    <Panel title="Payments" id="pd-payments">
+      <div className="grid grid-cols-3 gap-2 text-sm mb-3">
+        <div><p className="text-muted">Contract</p><p className="font-semibold tabular-nums">{tnd(contract)}</p></div>
+        <div><p className="text-muted">Validated</p><p className="font-semibold tabular-nums text-ok">{tnd(valid)}</p></div>
+        <div><p className="text-muted">Outstanding</p><p className="font-semibold tabular-nums">{tnd(Math.max(contract - valid, 0))}</p></div>
+      </div>
+      <ul className="flex flex-col divide-y divide-line">{rows.map((x) => (
+        <li key={x.id} className="py-2 flex items-center justify-between gap-2 text-sm">
+          <span className="min-w-0"><span className="font-medium">{PAY_KIND[x.kind] ?? x.kind}</span> <span className="text-muted">· {x.method}{x.reference && ` · ${x.reference}`}</span>
+            <span className="block text-xs text-muted">{dayTime(x.received_at)}</span></span>
+          <span className="flex items-center gap-2 shrink-0"><span className="tabular-nums">{tnd(x.amount_tnd)}</span>
+            <Chip kind={x.status === "validated" ? "ok" : x.status === "rejected" ? "blocked" : "risk"}>{x.status === "validated" ? "Validated" : x.status === "rejected" ? "Rejected" : "To validate"}</Chip></span>
+        </li>))}</ul>
+      {pend > 0 && <p className="text-xs text-muted mt-2">{`${tnd(pend)} waiting for validation by finance.`}</p>}
+      {contract - valid - pend > 0.5 && (
+        <div className="mt-3 border-t border-line pt-3 flex flex-col gap-2">
+          {err && <ErrorState error={err} />}
+          <p className="text-sm font-medium">Record a payment received</p>
+          <div className="grid grid-cols-3 gap-2">
+            <Input aria-label="Amount (TND)" placeholder="Amount (TND)" inputMode="decimal" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} />
+            <select aria-label="Method" className="h-10 rounded-lg border border-line-strong bg-surface px-2" value={f.method} onChange={(e) => setF({ ...f, method: e.target.value })}>
+              {["transfer", "cheque", "cash", "card"].map((m) => <option key={m} value={m}>{m}</option>)}</select>
+            <Input aria-label="Reference" placeholder="Reference" value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} />
+          </div>
+          <Button loading={busy} disabled={!f.amount} onClick={add}>Record (finance validates)</Button>
         </div>)}
     </Panel>
   );

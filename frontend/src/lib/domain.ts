@@ -25,4 +25,4 @@ export const BOX_COLORS: Record<string, string> = {
 };
 
 export const ROLE_LABEL: Record<string, string> = { pm: "Project manager", wh1: "Warehouse 1", wh2: "Warehouse 2",
-  purchasing: "Purchasing", commercial: "Commercial", hr: "HR", crew: "Crew", tech_eng: "Technical engineer", tech_mgr: "Technical manager" };
+  purchasing: "Purchasing", commercial: "Commercial", hr: "HR", crew: "Crew", tech_eng: "Technical engineer", tech_mgr: "Technical manager", admin: "Administrator", finance: "Finance" };

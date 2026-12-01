@@ -119,7 +119,13 @@ def test_full_happy_path(client):
     for step in ("reception_requested", "reception_passed", "meter_installed"):
         assert client.post(f"/api/projects/{pid}/admin-file/{step}", headers=pm, json={}).status_code == 200
 
-    r = client.post(f"/api/projects/{pid}/actions/final_check", headers=pm, json={"remaining_payment_received": True})
+    r = client.post(f"/api/projects/{pid}/actions/final_check", headers=pm, json={})
+    assert r.status_code == 409 and "outstanding" in r.text  # balance not validated yet
+    bal = client.get(f"/api/projects/{pid}", headers=pm).json()["contract_value_tnd"] / 2
+    pay = client.post("/api/finance/payments", headers=pm, json={"project_id": pid, "amount_tnd": bal, "kind": "balance", "method": "transfer"}).json()
+    assert client.post(f"/api/finance/payments/{pay['id']}/validate", headers=pm).status_code == 403  # finance only
+    assert client.post(f"/api/finance/payments/{pay['id']}/validate", headers=login(client, "E21")).status_code == 200
+    r = client.post(f"/api/projects/{pid}/actions/final_check", headers=pm, json={})
     assert r.status_code == 200, r.text
     assert r.json()["state"] == "AFTER_SALES"
     r = client.post(f"/api/projects/{pid}/actions/archive", headers=pm, json={"demo_override": True})

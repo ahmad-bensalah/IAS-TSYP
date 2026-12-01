@@ -7,6 +7,7 @@ import { LiveProvider } from "./lib/live";
 import Account from "./pages/account/Account";
 import Admin from "./pages/admin/Admin";
 import Users from "./pages/admin/Users";
+import Finance from "./pages/finance/Finance";
 import Mission from "./pages/crew/Mission";
 import Login from "./pages/Login";
 import ArchivePage from "./pages/pm/Archive";
@@ -59,7 +60,7 @@ function App() {
         <Route path="/track/:code" element={<TrackPage />} />
         <Route path="/" element={<Root />} />
         <Route path="/warehouse/label/:cartId" element={<Guard roles={["wh1", "wh2"]}><Label /></Guard>} />
-        <Route element={<Guard roles={["pm", "wh1", "wh2", "purchasing", "crew", "commercial", "hr", "tech_eng", "tech_mgr"]}><AppShell /></Guard>}>
+        <Route element={<Guard roles={["pm", "wh1", "wh2", "purchasing", "crew", "commercial", "hr", "tech_eng", "tech_mgr", "admin", "finance"]}><AppShell /></Guard>}>
           <Route path="/pm" element={<Guard roles={["pm"]}><Today /></Guard>} />
           <Route path="/pm/requests" element={<Guard roles={["pm"]}><RequestsInbox /></Guard>} />
           <Route path="/visits" element={<Guard roles={["tech_eng"]}><Visits /></Guard>} />
@@ -71,8 +72,9 @@ function App() {
           <Route path="/pm/map" element={<Guard roles={["pm"]}><LiveMap /></Guard>} />
           <Route path="/pm/archive" element={<Guard roles={["pm"]}><ArchivePage /></Guard>} />
           <Route path="/account" element={<Account />} />
-          <Route path="/pm/users" element={<Guard roles={["pm"]}><Users /></Guard>} />
-          <Route path="/pm/admin" element={<Guard roles={["pm"]}><Admin /></Guard>} />
+          <Route path="/finance" element={<Guard roles={["finance"]}><Finance /></Guard>} />
+          <Route path="/admin/users" element={<Guard roles={["admin"]}><Users /></Guard>} />
+          <Route path="/admin/settings" element={<Guard roles={["admin"]}><Admin /></Guard>} />
           <Route path="/warehouse" element={<Guard roles={["wh1", "wh2"]}><PickQueue /></Guard>} />
           <Route path="/warehouse/count" element={<Guard roles={["wh1", "wh2"]}><Count /></Guard>} />
           <Route path="/purchasing" element={<Guard roles={["purchasing"]}><Runway /></Guard>} />

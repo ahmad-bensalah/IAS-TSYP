@@ -4,7 +4,7 @@ import { useState } from "react";
 import PartIcon from "./PartIcon";
 
 export const PHOTOS = new Set(["BAL-25", "BOX-BRK", "BOX-INV", "BRK-AC-20", "BRK-AC-32", "BRK-DC-16", "CAB-EARTH-6", "CAB-MC4-F",
-  "CAB-MC4-M", "CLAMP-AL", "INV-3.6", "INV-5.0", "PV-450", "PV-550", "RAIL-1M", "RAIL-2M", "TIE-CAB"]);
+  "CAB-MC4-M", "CLAMP-AL", "INV-3.6", "INV-5.0", "PV-450", "PV-550", "RAIL-1M", "RAIL-2M", "TIE-CAB", "INV-T6", "INV-T10", "BRK-AC4-16", "BRK-AC4-20"]);
 export const FLEET_PHOTOS = new Set(["V01", "V02", "V03", "V04"]);
 
 export default function PartImage({ sku, size = 56, className = "", label }: { sku: string; size?: number; className?: string; label?: string }) {

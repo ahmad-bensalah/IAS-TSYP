@@ -195,8 +195,18 @@ function png() {
     await page.getByRole("button", { name: `Record: ${step}` }).click();
     await page.waitForTimeout(700);
   }
+  for (const x of await api("GET", `/finance/payments?project_id=${pid}&status=pending`, await tokenFor("E01")))
+    await api("POST", `/finance/payments/${x.id}/validate`, await tokenFor("E21"));  // deposit paid at signature
+  const left = (await api("GET", "/finance/balances", await tokenFor("E01"))).find((x) => x.project_id === pid).outstanding_tnd;
+  await page.reload({ waitUntil: "networkidle" });
+  await page.getByLabel("Amount (TND)").fill(String(left));
+  await page.getByRole("button", { name: "Record (finance validates)" }).click();
+  await page.waitForTimeout(800);
+  const bal = (await api("GET", `/finance/payments?project_id=${pid}&status=pending`, await tokenFor("E01")))[0];
+  await api("POST", `/finance/payments/${bal.id}/validate`, await tokenFor("E21"));
+  ok((await api("GET", `/projects/${pid}`, await tokenFor("E01"))).payment_pct === 100, "balance recorded by the manager, validated by finance: 100% paid");
+  await page.reload({ waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Final check and payment" }).click();
-  await page.getByLabel("Remaining payment received").check();
   await page.getByRole("button", { name: "Close project" }).click();
   await page.waitForTimeout(1000);
   const det4 = await api("GET", `/projects/${pid}`, await tokenFor("E01"));

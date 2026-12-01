@@ -86,7 +86,12 @@ def test_near_request_needs_engineer_visit_then_manager_approves(client, session
     v = client.post(f"/api/public/requests/{code}/quote/accept", json={"financing": "prosol", "signed_name": name.upper()}).json()
     pid = v["project_id"]
     d = client.get(f"/api/projects/{pid}", headers=pm).json()
-    assert d["state"] == "NEW" and d["compat"]["ok"] and d["payment_pct"] == 30
+    assert d["state"] == "NEW" and d["compat"]["ok"] and d["payment_pct"] == 0  # nothing counts before finance validates
+    pays = client.get(f"/api/finance/payments?project_id={pid}", headers=pm).json()
+    dep = next(x for x in pays if x["kind"] == "deposit")
+    assert dep["status"] == "pending" and any(x["kind"] == "subsidy" for x in pays)
+    assert client.post(f"/api/finance/payments/{dep['id']}/validate", headers=login(client, "E21")).status_code == 200
+    assert client.get(f"/api/projects/{pid}", headers=pm).json()["payment_pct"] > 0
     assert v["progress"] >= 45 and v["label"] == "We are preparing your STEG file"
     # R11: no warehouses before STEG approval; the file is done in order
     f = client.get(f"/api/projects/{pid}/admin-file", headers=pm).json()

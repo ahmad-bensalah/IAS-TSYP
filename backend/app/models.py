@@ -413,3 +413,19 @@ class TestReport(SQLModel, table=True):
     checks: str = "{}"  # {"polarity": true, "earthing": true, "labels": true, "inverter_on": true}
     ok: bool = False
     reasons: str = "[]"
+
+
+class Payment(SQLModel, table=True):
+    """A payment received from a client (or the bank / ANME). Counts only once validated by finance."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    project_id: str = Field(foreign_key="project.project_id", index=True)
+    amount_tnd: float
+    kind: str = "deposit"  # deposit | balance | bank_loan | subsidy | other
+    method: str = "transfer"  # cash | cheque | transfer | card | bank_loan | prosol
+    reference: str = ""
+    received_at: NaiveDatetime = Field(default_factory=utcnow)
+    recorded_by: str = ""
+    status: str = Field(default="pending", index=True)  # pending | validated | rejected
+    validated_by: Optional[str] = None
+    validated_at: Optional[NaiveDatetime] = None
+    note: str = ""

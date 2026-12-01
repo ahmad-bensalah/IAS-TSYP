@@ -31,14 +31,15 @@ def test_change_password_signs_out_other_sessions(client, session):
 
 def test_admin_manages_users(client, session):
     auth._hits.clear()
-    pm = login(client, "E01")
+    pm = login(client, "E20")  # administrator
     assert client.get("/api/admin/users", headers=login(client, "E03")).status_code == 403
+    assert client.get("/api/admin/users", headers=login(client, "E01")).status_code == 403  # the PM has no user admin
     assert len(client.get("/api/admin/users", headers=pm).json()) >= 19
 
     r = client.post("/api/admin/users", headers=pm, json={"name": "Salma Ben Amor", "role": "Technical engineer", "app_role": "tech_eng"})
     assert r.status_code == 201
     u, temp = r.json()["user"], r.json()["temp_password"]
-    assert u["email"] == "salma.benamor.tech@gpc.com" and u["must_change_password"] and u["employee_id"] == "E20"
+    assert u["email"] == "salma.benamor.tech@gpc.com" and u["must_change_password"] and u["employee_id"] == "E22"
     me = _login(client, u["email"], temp).json()
     assert me["user"]["must_change_password"] and me["user"]["app_role"] == "tech_eng"
 
@@ -53,6 +54,17 @@ def test_admin_manages_users(client, session):
     assert _login(client, "salma.benamor.techmgr@gpc.com", temp2).status_code == 200
     client.patch(f"/api/admin/users/{u['employee_id']}", headers=pm, json={"status": "inactive"})
     assert _login(client, "salma.benamor.techmgr@gpc.com", temp2).status_code == 401
-    assert client.patch("/api/admin/users/E01", headers=pm, json={"status": "inactive"}).status_code == 409
+    assert client.patch("/api/admin/users/E20", headers=pm, json={"status": "inactive"}).status_code == 409
     assert "password" not in str(client.get("/api/admin/users", headers=pm).json()).replace("must_change_password", "")
     auth._hits.clear()
+
+
+def test_payment_needs_another_person_to_validate(client, session):
+    from sqlmodel import select
+    p = session.exec(select(m.Project).where(m.Project.state == "NEW")).first()
+    fin = login(client, "E21")
+    r = client.post("/api/finance/payments", headers=fin, json={"project_id": p.project_id, "amount_tnd": 100, "kind": "other", "method": "cash"})
+    assert r.status_code == 201
+    assert client.post(f"/api/finance/payments/{r.json()['id']}/validate", headers=fin).status_code == 409  # own recording
+    too_much = client.post("/api/finance/payments", headers=fin, json={"project_id": p.project_id, "amount_tnd": 10_000_000 / 11, "kind": "other", "method": "cash"})
+    assert too_much.status_code == 422

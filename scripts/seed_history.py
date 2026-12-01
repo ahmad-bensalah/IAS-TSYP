@@ -438,7 +438,9 @@ def extend_catalogue_and_staff(s: Session):
     for eid, name, role, app_role in [("E16", "Yosra Ghariani", "Technical engineer", "tech_eng"),
                                       ("E17", "Hamza Abdelkefi", "Technical engineer", "tech_eng"),
                                       ("E18", "Leila Frikha", "Technical manager", "tech_mgr"),
-                                      ("E19", "Ahmad Ben Salah", "Project manager", "pm")]:
+                                      ("E19", "Ahmad Ben Salah", "Project manager", "pm"),
+                                      ("E20", "Nesrine Ghorbel", "Administrator", "admin"),
+                                      ("E21", "Karim Feki", "Finance officer", "finance")]:
         if not s.get(m.Employee, eid):
             s.add(m.Employee(employee_id=eid, name=name, role=role, team="Technical", licence="B", home_town="Sfax",
                              hire_date=date(2022, 9, 1), performance_score_start=80, app_role=app_role,
@@ -533,6 +535,27 @@ def request_times(s: Session):
                     n.read, n.read_at = True, n.ts + timedelta(minutes=rng.randint(5, 120))
 
 
+def payment_history(s: Session):
+    """Validated payments behind every project's paid percentage: deposit at the start, balance at the final check."""
+    for p in s.exec(select(m.Project)).all():
+        if s.exec(select(m.Payment).where(m.Payment.project_id == p.project_id)).first() or not p.contract_value_tnd:
+            continue
+        ev = {e.to_state: e.ts for e in s.exec(select(m.Event).where(m.Event.project_id == p.project_id, m.Event.to_state != None))}  # noqa: E711
+        start = ev.get("NEW") or p.created_at
+        dep = round(p.contract_value_tnd * p.payment_pct / 100, 1)
+        method = rng.choice(["transfer", "cheque", "cash"])
+        if dep:
+            s.add(m.Payment(project_id=p.project_id, amount_tnd=dep, kind="deposit" if p.payment_pct < 100 else "balance", method=method,
+                            reference=f"{method[:3].upper()}-{rng.randint(10000, 99999)}", received_at=start, recorded_by="E01",
+                            status="validated", validated_by="E21", validated_at=start + timedelta(hours=rng.randint(2, 30))))
+        if p.remaining_paid and p.payment_pct < 100:
+            t = ev.get("DONE") or NOW
+            s.add(m.Payment(project_id=p.project_id, amount_tnd=round(p.contract_value_tnd - dep, 1), kind="balance", method="transfer",
+                            reference=f"TRA-{rng.randint(10000, 99999)}", received_at=t - timedelta(hours=3), recorded_by="E01",
+                            status="validated", validated_by="E21", validated_at=t - timedelta(hours=1)))
+            p.payment_pct = 100
+
+
 def admin_history(s: Session):
     """STEG / ANME file and commissioning tests for the existing projects, consistent with their dates."""
     finished = {"DONE", "AFTER_SALES", "ARCHIVED"}
@@ -575,6 +598,7 @@ def run(s: Session):
     s.flush()
     request_times(s)
     admin_history(s)
+    payment_history(s)
     s.commit()
     from app.accounts import assign
     accounts = assign(s)

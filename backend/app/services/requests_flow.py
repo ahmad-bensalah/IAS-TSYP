@@ -209,7 +209,7 @@ def create_project(s: Session, r: m.InstallRequest, q: dict) -> m.Project:
     kit, info = jl(r.kit, {}), jl(r.info, {})
     items = items_by_sku(s)
     opt = q["options"][r.financing]
-    pay_pct = int(opt["deposit_pct"])
+    pay_pct = 0  # counts only once finance validates the payments
     tpl = f"AUTO-{r.request_id}"
     for sku, n in kit["lines"].items():
         s.add(m.BomTemplateLine(template_id=tpl, sku=sku, qty=n))
@@ -235,6 +235,12 @@ def create_project(s: Session, r: m.InstallRequest, q: dict) -> m.Project:
     docs = info.get("documents", {})
     if docs.get("cin") and docs.get("ownership"):
         mark(s, p, "file_ready", SimpleNamespace(employee_id="system"), "from the site study")
+    from .finance import record
+    kind, method = {"cash": ("deposit", "transfer"), "bank": ("bank_loan", "bank_loan"), "prosol": ("deposit", "transfer")}[r.financing]
+    record(s, p, "client", opt["deposit_tnd"], kind, method, f"signature {r.request_id}", "expected at signature")
+    if opt["subsidy_tnd"]:
+        record(s, p, "client", opt["subsidy_tnd"], "subsidy", "prosol", "ANME PROSOL Elec", "paid by ANME after the STEG reception",
+               notify_finance=False)
     r.project_id, r.status = pid, "APPROVED"
     event(s, r, f"Quotation accepted and signed ({fin}). Project {pid} is created; we now prepare your STEG file.")
     notify(s, f"New project {pid} from request {r.request_id}", f"Quotation accepted ({fin}), {kit['kwp']} kWp", to_role="pm", project_id=pid)
