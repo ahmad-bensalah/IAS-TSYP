@@ -4,11 +4,13 @@ SUBMITTED (15%) -> manager's primary acceptance:
    <= survey_radius_km from Sfax -> SURVEY_SCHEDULED (25%): a technical engineer visits
    >  survey_radius_km            -> CHATBOT (25%): the client answers the agent
 -> INFO_COMPLETE (35%) -> automatic sizing (M8) -> KIT_PROPOSED (40%)
--> technical manager approves -> project created (45% and up, then the project's own progress)
-REJECTED: declined by the manager, with a reason shown to the client.
+-> technical manager approves -> QUOTE_SENT (43%): quotation (M9) on the client's page
+-> client accepts (financing + typed name as signature) -> project created (45% and up, then the project's own progress)
+REJECTED: declined by the manager, with a reason shown to the client. DECLINED: the client declined the quotation.
 """
 import json
 import secrets
+from types import SimpleNamespace
 from datetime import date, datetime, timedelta
 
 from sqlmodel import Session, select
@@ -18,11 +20,12 @@ from .. import models as m
 from ..engines.m1_compat import check_kit
 from ..engines.m3_dispatch import W1, road_km
 from ..engines.m8_sizing import size
+from ..engines.m9_quote import quote as price
 from ..state_machine import TransitionError, items_by_sku
 from .bus import notify
 
 REQUEST_PROGRESS = {"SUBMITTED": 15, "SURVEY_SCHEDULED": 25, "CHATBOT": 25, "INFO_COMPLETE": 35, "KIT_PROPOSED": 40,
-                    "REJECTED": 0}
+                    "QUOTE_SENT": 43, "REJECTED": 0, "DECLINED": 0}
 # Client-facing stage once the request became a project (project state -> % and label)
 PROJECT_STAGE = {
     "NEW": (45, "plan", "Planning your installation date"), "DATE_PROPOSED": (47, "plan", "Planning your installation date"),
@@ -37,6 +40,7 @@ REQUEST_STAGE = {
     "SUBMITTED": ("review", "Waiting for primary acceptance"), "SURVEY_SCHEDULED": ("engineers", "Our technical engineers are coming"),
     "CHATBOT": ("chat", "Tell us about your home"), "INFO_COMPLETE": ("design", "Designing your solar system"),
     "KIT_PROPOSED": ("design", "Our technical manager is reviewing your system"), "REJECTED": ("rejected", "Request declined"),
+    "QUOTE_SENT": ("design", "Your quotation is ready"), "DECLINED": ("rejected", "Quotation declined"),
 }
 
 REQUIRED = {
@@ -68,7 +72,8 @@ def create(s: Session, name: str, phone: str, address: str, lat: float, lon: flo
     s.add(r)
     s.flush()
     event(s, r, "Request received. Our team will review it shortly.", "client")
-    notify(s, f"New installation request {r.request_id}", f"{r.name}, {r.distance_km:.0f} km from Sfax", to_role="pm", kind="info")
+    notify(s, f"New installation request {r.request_id}", f"{r.name}, {r.distance_km:.0f} km from Sfax", to_role="pm", kind="info",
+           link=f"/pm/requests?open={r.request_id}")
     return r
 
 
@@ -84,7 +89,8 @@ def accept(s: Session, r: m.InstallRequest, user: m.Employee, engineer_id: str |
             raise TransitionError("Choose a visit date and time in the future.", status=422)
         r.channel, r.status, r.engineer_id, r.visit_at = "survey", "SURVEY_SCHEDULED", eng.employee_id, visit_at
         event(s, r, f"Request accepted. Technical engineer {eng.name.split()[0]} will visit on {visit_at:%a %d %b at %H:%M}.", user.employee_id)
-        notify(s, f"Site visit {r.request_id} on {visit_at:%a %d %b %H:%M}", f"{r.name}, {r.address or 'see map'}", to_user=eng.employee_id)
+        notify(s, f"Site visit {r.request_id} on {visit_at:%a %d %b %H:%M}", f"{r.name}, {r.address or 'see map'}", to_user=eng.employee_id,
+               link=f"/visits?open={r.request_id}")
     else:
         r.channel, r.status = "chatbot", "CHATBOT"
         event(s, r, f"Request accepted. Your site is {r.distance_km:.0f} km from Sfax: our assistant will collect the information online.", user.employee_id)
@@ -147,44 +153,91 @@ def complete_info(s: Session, r: m.InstallRequest, info: dict, user_id: str, ext
     r.status = "KIT_PROPOSED"
     event(s, r, f"Proposed system: {sz.kwp} kWp. Our technical manager is reviewing it." if sz.ok
           else "Your system needs a custom design. Our technical manager will contact you.", "system")
-    notify(s, f"Kit to review {r.request_id}", f"{sz.kwp} kWp, {r.name}" if sz.ok else "Custom design needed", to_role="tech_mgr")
+    notify(s, f"Kit to review {r.request_id}", f"{sz.kwp} kWp, {r.name}" if sz.ok else "Custom design needed", to_role="tech_mgr",
+           link=f"/reviews?open={r.request_id}")
 
 
-def approve(s: Session, r: m.InstallRequest, user: m.Employee) -> m.Project:
-    """Technical manager approves the automatic kit: the request becomes a project (state NEW)."""
+def approve(s: Session, r: m.InstallRequest, user: m.Employee) -> dict:
+    """Technical manager approves the automatic kit: the quotation (M9) goes to the client (QUOTE_SENT)."""
     if r.status != "KIT_PROPOSED":
         raise TransitionError("Only a proposed kit can be approved.")
     kit = jl(r.kit, {})
     if not kit.get("ok"):
         raise TransitionError("The automatic sizing failed. Return the request for more information.")
-    info = jl(r.info, {})
+    q = price(kit["lines"], items_by_sku(s), kit["kwp"], kit["production_kwh"], constants.get_all(s))
+    q["sent_at"] = m.utcnow().isoformat(timespec="minutes")
+    r.quote, r.status = json.dumps(q), "QUOTE_SENT"
+    event(s, r, f"Your quotation is ready: {q['total_tnd']:.0f} TND incl. VAT for {kit['kwp']} kWp. Review it below and accept it to start the project.",
+          user.employee_id)
+    notify(s, f"Quotation sent for {r.request_id}", f"{kit['kwp']} kWp, {q['total_tnd']:.0f} TND incl. VAT, waiting for the client", to_role="pm",
+           link=f"/pm/requests?open={r.request_id}")
+    return q
+
+
+def _same_name(a: str, b: str) -> bool:
+    norm = lambda x: " ".join(x.lower().replace("-", " ").split())  # noqa: E731
+    return norm(a) == norm(b)
+
+
+def accept_quote(s: Session, r: m.InstallRequest, financing: str, signed_name: str) -> m.Project:
+    """The client accepts the quotation and the installation contract: the request becomes a project (state NEW)."""
+    if r.status != "QUOTE_SENT":
+        raise TransitionError("There is no quotation waiting for your answer.")
+    q = jl(r.quote, {})
+    if financing not in q.get("options", {}):
+        raise TransitionError("Choose how you will pay: cash, bank loan or PROSOL.", status=422)
+    sent = datetime.fromisoformat(q["sent_at"])
+    if m.utcnow() > sent + timedelta(days=q["valid_days"]):
+        raise TransitionError("This quotation has expired. Contact us for an updated one.")
+    if not _same_name(signed_name, r.name):
+        raise TransitionError(f"Type your full name exactly as on the request ({r.name}) to sign.", status=422)
+    r.financing, r.signed_name, r.signed_at = financing, signed_name.strip(), m.utcnow()
+    return create_project(s, r, q)
+
+
+def decline_quote(s: Session, r: m.InstallRequest, reason: str):
+    if r.status != "QUOTE_SENT":
+        raise TransitionError("There is no quotation waiting for your answer.")
+    r.status, r.note = "DECLINED", reason.strip()[:300]
+    event(s, r, "You declined the quotation." + (f" Reason: {r.note}" if r.note else "") + " Thank you for your interest.")
+    notify(s, f"Quotation declined: {r.request_id}", r.note or "No reason given", to_role="pm",
+           link=f"/pm/requests?open={r.request_id}")
+
+
+def create_project(s: Session, r: m.InstallRequest, q: dict) -> m.Project:
+    from .admin_file import mark
+    kit, info = jl(r.kit, {}), jl(r.info, {})
     items = items_by_sku(s)
+    opt = q["options"][r.financing]
+    pay_pct = int(opt["deposit_pct"])
     tpl = f"AUTO-{r.request_id}"
-    for sku, q in kit["lines"].items():
-        s.add(m.BomTemplateLine(template_id=tpl, sku=sku, qty=q))
+    for sku, n in kit["lines"].items():
+        s.add(m.BomTemplateLine(template_id=tpl, sku=sku, qty=n))
     nc = len(s.exec(select(m.Client)).all()) + 1
     client = m.Client(client_id=f"C{nc:04d}", client_name=r.name, town=info.get("property", {}).get("address", r.address)[:40] or "—",
-                      lat=r.lat, lon=r.lon, payment_pct=50, is_simulated=False)
+                      lat=r.lat, lon=r.lon, payment_pct=pay_pct, is_simulated=False)
     s.add(client)
     s.flush()
     last = s.exec(select(m.Project.project_id).order_by(m.Project.project_id.desc())).first()
     pid = f"A{int(last[1:]) + 1:05d}"
-    docs = info.get("documents", {})
     p = m.Project(project_id=pid, client_id=client.client_id, town=client.town, lat=r.lat, lon=r.lon, template_id=tpl,
-                  kwp=kit["kwp"], requested_date=date.today() + timedelta(days=21), payment_pct=50,
-                  steg_status="approved" if docs.get("steg") and docs.get("ownership") else "pending",
+                  kwp=kit["kwp"], requested_date=date.today() + timedelta(days=21), payment_pct=pay_pct, steg_status="pending",
                   est_road_km_from_W1=r.distance_km,
-                  est_load_weight_kg=round(sum(items[k].weight_kg * q for k, q in kit["lines"].items()), 1),
-                  contract_value_tnd=round(kit["kwp"] * 2700), is_simulated=False)
+                  est_load_weight_kg=round(sum(items[k].weight_kg * n for k, n in kit["lines"].items()), 1),
+                  contract_value_tnd=round(q["total_tnd"]), is_simulated=False)
     s.add(p)
     s.flush()
-    for sku, q in kit["lines"].items():
-        s.add(m.ProjectLine(project_id=pid, sku=sku, qty=q))
-    s.add(m.Event(project_id=pid, type="created", user_id=user.employee_id, to_state="NEW",
-                  detail=f"Created from request {r.request_id}; kit sized automatically and approved by the technical manager"))
+    for sku, n in kit["lines"].items():
+        s.add(m.ProjectLine(project_id=pid, sku=sku, qty=n))
+    fin = {"cash": "cash", "bank": "bank loan", "prosol": "PROSOL Elec"}[r.financing]
+    s.add(m.Event(project_id=pid, type="created", user_id="client", to_state="NEW",
+                  detail=f"Created from request {r.request_id}; quotation {q['total_tnd']:.0f} TND accepted and signed by the client ({fin})"))
+    docs = info.get("documents", {})
+    if docs.get("cin") and docs.get("ownership"):
+        mark(s, p, "file_ready", SimpleNamespace(employee_id="system"), "from the site study")
     r.project_id, r.status = pid, "APPROVED"
-    event(s, r, f"Your {kit['kwp']} kWp system is approved. Project {pid} is now being planned.", user.employee_id)
-    notify(s, f"New project {pid} from request {r.request_id}", f"{kit['kwp']} kWp approved by the technical manager", to_role="pm", project_id=pid)
+    event(s, r, f"Quotation accepted and signed ({fin}). Project {pid} is created; we now prepare your STEG file.")
+    notify(s, f"New project {pid} from request {r.request_id}", f"Quotation accepted ({fin}), {kit['kwp']} kWp", to_role="pm", project_id=pid)
     return p
 
 
@@ -198,13 +251,25 @@ def send_back(s: Session, r: m.InstallRequest, user: m.Employee, note: str):
         s.add(m.ChatMessage(request_id=r.request_id, sender="bot", text=f"Our technical manager needs more details: {note} Please answer here."))
         r.chat_step = 0
     elif r.engineer_id:
-        notify(s, f"Visit {r.request_id} needs more information", note, to_user=r.engineer_id)
+        notify(s, f"Visit {r.request_id} needs more information", note, to_user=r.engineer_id, link=f"/visits?open={r.request_id}")
 
 
 def client_view(s: Session, r: m.InstallRequest) -> dict:
+    from .admin_file import STEPS, done_steps
     p = s.get(m.Project, r.project_id) if r.project_id else None
+    admin = None
     if p:
         pct, scene, label = PROJECT_STAGE.get(p.state, (45, "plan", "In progress"))
+        done = done_steps(s, p.project_id)
+        admin = [{"label": lbl, "done_at": done[k].done_at if k in done else None} for k, lbl in STEPS]
+        if p.state in ("NEW", "DATE_PROPOSED", "ACCEPTED") and "steg_approved" not in done:
+            label = "Your STEG file is being processed" if "submitted" in done else "We are preparing your STEG file"
+        if p.state == "INSTALLED":
+            pct, label = ((97, "STEG reception passed, the meter is being installed") if "reception_passed" in done else
+                          (95, "Tests passed, waiting for the STEG reception") if "reception_requested" in done else
+                          (93, "Installation finished, electrical tests passed"))
+            if "meter_installed" in done:
+                pct, label = 99, "Meter installed, final checks"
     else:
         scene, label = REQUEST_STAGE.get(r.status, ("review", r.status))
         pct = REQUEST_PROGRESS.get(r.status, 15)
@@ -214,7 +279,8 @@ def client_view(s: Session, r: m.InstallRequest) -> dict:
             "progress": pct, "scene": scene, "label": label, "channel": r.channel, "distance_km": r.distance_km,
             "visit_at": r.visit_at, "engineer": eng.name.split()[0] if eng else None, "project_id": r.project_id,
             "launch_date": p.launch_date if p else None, "kwp": kit.get("kwp"), "production_kwh": kit.get("production_kwh"),
-            "coverage_pct": kit.get("coverage_pct"),
+            "coverage_pct": kit.get("coverage_pct"), "admin_file": admin,
+            "quote": jl(r.quote, {}) or None, "financing": r.financing or None, "signed_at": r.signed_at, "full_name": r.name if r.status == "QUOTE_SENT" else None,
             "events": [{"ts": e.ts, "text": e.text} for e in s.exec(select(m.RequestEvent).where(
                 m.RequestEvent.request_id == r.request_id, m.RequestEvent.public == True).order_by(m.RequestEvent.ts))],  # noqa: E712
             "chat": [{"id": c.id, "sender": c.sender, "text": c.text, "ts": c.ts, "file": bool(c.file_id)} for c in s.exec(
@@ -224,7 +290,7 @@ def client_view(s: Session, r: m.InstallRequest) -> dict:
 def staff_view(s: Session, r: m.InstallRequest) -> dict:
     eng = s.get(m.Employee, r.engineer_id) if r.engineer_id else None
     files = [f.model_dump() for f in s.exec(select(m.RequestFile).where(m.RequestFile.request_id == r.request_id))]
-    return {**r.model_dump(exclude={"info", "checks", "kit"}), "info": jl(r.info, {}), "checks": jl(r.checks, []),
-            "kit": jl(r.kit, {}), "engineer_name": eng.name if eng else None, "files": files,
+    return {**r.model_dump(exclude={"info", "checks", "kit", "quote"}), "info": jl(r.info, {}), "checks": jl(r.checks, []),
+            "kit": jl(r.kit, {}), "quote": jl(r.quote, {}) or None, "engineer_name": eng.name if eng else None, "files": files,
             "progress": client_view(s, r)["progress"],
             "events": [e.model_dump() for e in s.exec(select(m.RequestEvent).where(m.RequestEvent.request_id == r.request_id).order_by(m.RequestEvent.ts))]}

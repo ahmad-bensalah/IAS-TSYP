@@ -8,7 +8,7 @@ import { api } from "../lib/api";
 import { Role, useAuth } from "../lib/auth";
 import { ROLE_LABEL } from "../lib/domain";
 import { LangSwitch } from "../lib/i18n";
-import { ago } from "../lib/format";
+import { ago, dayTime } from "../lib/format";
 import { useLive, useLiveRefresh } from "../lib/live";
 import { useFetch } from "../lib/useFetch";
 import { Button, cx, useToast } from "../ui";
@@ -140,10 +140,16 @@ function Notifications() {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const nav = useNavigate();
-  const { user } = useAuth();
   useLiveRefresh(["notification"], reload);
   const { on } = useLive();
-  useEffect(() => on("notification", (m) => toast({ title: m.title, body: m.body, kind: m.level === "info" ? "info" : m.level })), []);
+  const openN = async (n: any) => {
+    setOpen(false);
+    try { await api(`/notifications/${n.id}/read`, { body: {} }); } catch { /* still open the page */ }
+    reload();
+    if (n.link) nav(n.link);
+  };
+  useEffect(() => on("notification", (m) => toast({ title: m.title, body: m.body, kind: m.level === "info" ? "info" : m.level,
+    action: m.link ? { label: "Open", run: () => openN(m) } : undefined })), []);
   useEffect(() => {
     const close = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
     document.addEventListener("mousedown", close);
@@ -167,9 +173,11 @@ function Notifications() {
             {(data ?? []).map((n) => (
               <li key={n.id}>
                 <button className={cx("w-full text-left px-4 py-2.5 border-b border-line hover:bg-paper cursor-pointer", !n.read && "bg-brand-tint/40")}
-                  onClick={() => { if (n.project_id && user!.app_role === "pm") nav(`/pm/projects/${n.project_id}`); setOpen(false); }}>
-                  <p className={cx("text-sm", !n.read && "font-medium")}>{n.title}</p>
-                  <p className="text-xs text-muted">{n.body} · {ago(n.ts)}</p>
+                  onClick={() => openN(n)} title={dayTime(n.ts)}>
+                  <p className={cx("text-sm flex items-start gap-2", !n.read && "font-medium")}>
+                    {!n.read && <span className="w-2 h-2 rounded-full bg-brand mt-1.5 shrink-0" aria-label="unread" />}<span>{n.title}</span></p>
+                  <p className="text-xs text-muted">{n.body}</p>
+                  <p className="text-xs text-muted mt-0.5"><time dateTime={n.ts}>{dayTime(n.ts)}</time> · {ago(n.ts)}</p>
                 </button>
               </li>
             ))}

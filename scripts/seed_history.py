@@ -452,7 +452,7 @@ def seed_requests(s: Session, in_progress: list):
     from app.services import requests_flow as flow
     from app.engines.m8_sizing import size
     pm = s.get(m.Employee, "E01")
-    codes = iter(["SFX7Q2M9KA", "GFS4N8T2RB", "THY9C3L5WD", "MDN2H7P4QE", "SKE5V1R8MF", "AGR3K6W2ZT"])
+    codes = iter(["SFX7Q2M9KA", "GFS4N8T2RB", "THY9C3L5WD", "MDN2H7P4QE", "SKE5V1R8MF", "AGR3K6W2ZT", "QTE8P2L6XN"])
 
     def new(name, phone, address, lat, lon):
         r = flow.create(s, name, phone, address, lat, lon)
@@ -490,9 +490,73 @@ def seed_requests(s: Session, in_progress: list):
     r6.channel, r6.engineer_id, r6.status, r6.project_id = "survey", "E16", "APPROVED", in_progress[0].project_id
     r6.info = json.dumps(info(in_progress[0].town, [300, 280, 270, 290, 350, 480, 600, 640, 520, 360, 290, 300], "single", 10, 8))
     r6.kit = json.dumps(size(json.loads(r6.info), constants.get_all(s)).as_dict())
+    r6.financing, r6.signed_name, r6.signed_at = "cash", r6.name, NOW - timedelta(days=3)
     for t in ("Request accepted. Technical engineer Yosra will visit.", "All information received. We are designing your solar system.",
-              f"Your system is approved. Project {in_progress[0].project_id} is now being planned."):
+              f"Quotation accepted and signed (cash). Project {in_progress[0].project_id} is created; we now prepare your STEG file."):
         flow.event(s, r6, t, "E01")
+    r7 = new("Nadia Ellouze", "+216 24 551 870", "Route de Mahdia km 6, Sfax", 34.7610, 10.7690)
+    flow.accept(s, r7, pm, "E16", NOW + timedelta(days=1))
+    r7.visit_at = NOW - timedelta(days=1, hours=2)
+    flow.complete_info(s, r7, info(r7.address, [410, 380, 360, 390, 470, 650, 820, 870, 690, 480, 400, 420], "single", 12, 9, 5), "E16")
+    flow.approve(s, r7, s.get(m.Employee, "E18"))
+
+
+def request_times(s: Session):
+    """Seeded requests: spread each request's updates between its creation and now, and date the
+    notifications from the same moments. Notifications about work already done are read."""
+    import re
+    reqs = {r.request_id: r for r in s.exec(select(m.InstallRequest)).all()}
+    first_by = {}
+    for r in reqs.values():
+        evs = s.exec(select(m.RequestEvent).where(m.RequestEvent.request_id == r.request_id).order_by(m.RequestEvent.id)).all()
+        end = NOW - timedelta(minutes=rng.randint(20, 90))
+        step = (end - r.created_at) / max(len(evs), 1)
+        for i, e in enumerate(evs):
+            e.ts = r.created_at + step * i
+        for c in s.exec(select(m.ChatMessage).where(m.ChatMessage.request_id == r.request_id).order_by(m.ChatMessage.id)).all():
+            c.ts = min(end, (evs[1].ts if len(evs) > 1 else r.created_at) + timedelta(minutes=2 * c.id % 50))
+        r.updated_at = evs[-1].ts if evs else r.created_at
+        first_by[r.request_id] = evs
+    stage = {"New installation request": ("SUBMITTED", 0), "Site visit": ("SURVEY_SCHEDULED", 1), "Kit to review": ("KIT_PROPOSED", -2),
+             "Quotation sent": ("QUOTE_SENT", -1)}
+    for n in s.exec(select(m.Notification)).all():
+        mm = re.search(r"R\d{4}", n.title)
+        if not mm or mm.group(0) not in reqs:
+            continue
+        r, evs = reqs[mm.group(0)], first_by[mm.group(0)]
+        if n.title.startswith("Site visit") and r.visit_at:
+            n.title = f"Site visit {r.request_id} on {r.visit_at:%a %d %b %H:%M}"
+        for prefix, (status, idx) in stage.items():
+            if n.title.startswith(prefix):
+                n.ts = r.created_at if idx == 0 or not evs else evs[idx].ts
+                if r.status != status:
+                    n.read, n.read_at = True, n.ts + timedelta(minutes=rng.randint(5, 120))
+
+
+def admin_history(s: Session):
+    """STEG / ANME file and commissioning tests for the existing projects, consistent with their dates."""
+    finished = {"DONE", "AFTER_SALES", "ARCHIVED"}
+    for p in s.exec(select(m.Project)).all():
+        ev = {e.to_state: e.ts for e in s.exec(select(m.Event).where(m.Event.project_id == p.project_id, m.Event.to_state != None))}  # noqa: E711
+        start = ev.get("NEW") or p.created_at
+        if p.steg_status == "approved":
+            gate = ev.get("STOCK_REQUESTED") or ev.get("ACCEPTED") or min(NOW, start + timedelta(days=12))
+            span = max((gate - start).total_seconds(), 3 * 3600)
+            for i, step in enumerate(("file_ready", "submitted", "steg_approved")):
+                s.add(m.AdminStep(project_id=p.project_id, step=step, user_id="E01", done_at=min(NOW, start + timedelta(seconds=span * (i + 1) / 4))))
+        elif rng.random() < 0.6:
+            s.add(m.AdminStep(project_id=p.project_id, step="file_ready", user_id="E01", done_at=min(NOW, start + timedelta(hours=6))))
+        if p.state in finished:
+            d = s.exec(select(m.Dispatch).where(m.Dispatch.project_id == p.project_id).order_by(m.Dispatch.id.desc())).first()
+            t0 = (d.install_finished_at if d and d.install_finished_at else ev.get("INSTALLED")) or start
+            done = ev.get("DONE") or t0 + timedelta(days=10)
+            gap = max((done - t0).total_seconds(), 4 * 3600)
+            s.add(m.TestReport(project_id=p.project_id, dispatch_id=d.id if d else None, ts=t0 + timedelta(minutes=20), user_id="E08",
+                               dc_voltage_v=round(rng.uniform(320, 420), 1), insulation_mohm=round(rng.uniform(8, 60), 1),
+                               earth_ohm=round(rng.uniform(6, 35), 1), ok=True,
+                               checks=json.dumps({"polarity": True, "earthing": True, "labels": True, "inverter_on": True})))
+            for i, step in enumerate(("reception_requested", "reception_passed", "meter_installed")):
+                s.add(m.AdminStep(project_id=p.project_id, step=step, user_id="E01", done_at=t0 + timedelta(seconds=gap * (i + 1) / 4)))
 
 
 def run(s: Session):
@@ -508,6 +572,9 @@ def run(s: Session):
     b.leads(done)
     b.tags(active)
     seed_requests(s, active)
+    s.flush()
+    request_times(s)
+    admin_history(s)
     s.commit()
     from app.accounts import assign
     accounts = assign(s)

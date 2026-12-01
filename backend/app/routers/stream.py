@@ -1,7 +1,7 @@
 """Server-Sent Events stream + notification list."""
 import asyncio
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import HTTPException, APIRouter, Depends, Request
 from sqlmodel import Session, or_, select
 from sse_starlette.sse import EventSourceResponse
 
@@ -42,9 +42,20 @@ def notifications(user: m.Employee = Depends(current_user), s: Session = Depends
     return [n.model_dump() for n in rows]
 
 
+@router.post("/notifications/{nid}/read")
+def read_one(nid: int, user: m.Employee = Depends(current_user), s: Session = Depends(get_session)):
+    n = s.get(m.Notification, nid)
+    if not n or not (n.to_user == user.employee_id or n.to_role == user.app_role):
+        raise HTTPException(404, "Notification not found.")
+    if not n.read:
+        n.read, n.read_at = True, m.utcnow()
+        s.commit()
+    return n.model_dump()
+
+
 @router.post("/notifications/read")
 def read_all(user: m.Employee = Depends(current_user), s: Session = Depends(get_session)):
     for n in s.exec(select(m.Notification).where(mine(user), m.Notification.read == False)).all():  # noqa: E712
-        n.read = True
+        n.read, n.read_at = True, m.utcnow()
     s.commit()
     return {"ok": True}

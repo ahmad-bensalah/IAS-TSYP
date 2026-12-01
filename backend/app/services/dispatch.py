@@ -111,7 +111,7 @@ def redispatch(s: Session, vehicle_id: str, day: date, reason: str, user: m.Empl
         affected.append(p.project_id)
     s.flush()
     notify(s, f"Vehicle {vehicle_id} unavailable on {day:%a %d %b}", f"{reason}. {len(affected)} project(s) re-planned.",
-           to_role="pm", kind="risk")
+           to_role="pm", kind="risk", link=f"/pm/dispatch?day={day.isoformat()}")
     s.commit()
     plan = propose(s, day, user, affected) if affected else {"assignments": [], "deferred": {}}
     return {"affected": affected, **plan}

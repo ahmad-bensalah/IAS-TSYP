@@ -74,8 +74,22 @@ function png() {
     property: { address: "Sakiet Ezzit", roof_type: "concrete", length_m: 10, width_m: 8, age_years: 6, condition: "good", shading: "none" },
     electrical: { phase: "single", main_breaker_a: 32 }, preferences: { system: "grid", inverter_location: "Garage" },
     documents: { ownership: true, cin: true, steg: true } } });
-  const pid = (await api("POST", `/requests/${rq.request_id}/approve`, await tokenFor("E18"))).project_id;
-  ok(/^A\d{5}$/.test(pid), `site survey sized the kit; technical manager approved; project ${pid} created`);
+  const sent = await api("POST", `/requests/${rq.request_id}/approve`, await tokenFor("E18"));
+  ok(sent.status === "QUOTE_SENT" && sent.total_tnd > 0, `kit sized and approved; quotation ${Math.round(sent.total_tnd)} TND sent to the client`);
+  await page.goto(`${BASE}/track/${code}`, { waitUntil: "networkidle" });
+  await page.getByText("Cash", { exact: true }).click();
+  await page.locator("#sig").fill("E2E Client Sakiet");
+  await page.getByRole("checkbox", { name: /I accept this quotation/ }).check();
+  await page.getByRole("button", { name: "Accept and sign" }).click();
+  ok(await seen(page.getByText("Your contract")), "client accepts and signs the quotation in the portal");
+  const pid = (await api("GET", `/public/requests/${code}`)).project_id;
+  ok(/^A\d{5}$/.test(pid), `project ${pid} created from the signed quotation`);
+  await as("E01", `/pm/projects/${pid}`);
+  for (const step of ["File submitted to STEG", "STEG approval received"]) {
+    await page.getByRole("button", { name: `Record: ${step}` }).click();
+    await page.waitForTimeout(700);
+  }
+  ok((await api("GET", `/projects/${pid}`, pm)).steg_status === "approved", "STEG file submitted and approved (R11 cleared)");
   await page.goto(`${BASE}/pm/projects/${pid}`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Propose launch date" }).first().click();
   await page.getByRole("button", { name: "Propose date", exact: true }).click();
@@ -162,6 +176,14 @@ function png() {
   await page.waitForTimeout(600);
   await page.locator("input[type=file]").setInputFiles({ name: "after.png", mimeType: "image/png", buffer: png() });
   await page.waitForTimeout(800);
+  await page.locator("#tdc").fill("380"); await page.locator("#tins").fill("0.4"); await page.locator("#tea").fill("12");
+  for (const c of ["DC polarity correct", "Frames and rails earthed", "Warning labels fixed", "Inverter running on the grid"]) await page.getByLabel(c).check();
+  await page.getByRole("button", { name: "Save test report" }).click();
+  ok(await seen(page.getByText(/Insulation 0.4 MΩ below 1 MΩ/)), "bad insulation is refused: the crew cannot leave");
+  await page.locator("#tins").fill("25");
+  for (const c of ["DC polarity correct", "Frames and rails earthed", "Warning labels fixed", "Inverter running on the grid"]) await page.getByLabel(c).check();
+  await page.getByRole("button", { name: "Save test report" }).click();
+  await page.waitForTimeout(800);
   await page.getByRole("button", { name: "Back at the warehouse" }).click();
   await page.waitForTimeout(800);
   ok(await seen(page.getByText(/Mission complete/)), "crew completes the mission on the phone (95%)");
@@ -169,6 +191,10 @@ function png() {
   // 6. Close
   await page.setViewportSize({ width: 1440, height: 900 });
   await as("E01", `/pm/projects/${pid}`);
+  for (const step of ["STEG reception requested", "STEG reception passed", "Bidirectional meter installed"]) {
+    await page.getByRole("button", { name: `Record: ${step}` }).click();
+    await page.waitForTimeout(700);
+  }
   await page.getByRole("button", { name: "Final check and payment" }).click();
   await page.getByLabel("Remaining payment received").check();
   await page.getByRole("button", { name: "Close project" }).click();

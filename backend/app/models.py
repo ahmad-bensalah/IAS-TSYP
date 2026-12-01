@@ -275,7 +275,9 @@ class Notification(SQLModel, table=True):
     title: str
     body: str = ""
     project_id: Optional[str] = None
+    link: str = ""  # page that shows the content, opened by a click
     read: bool = False
+    read_at: Optional[NaiveDatetime] = None
     ts: NaiveDatetime = Field(default_factory=utcnow)
 
 
@@ -349,6 +351,10 @@ class InstallRequest(SQLModel, table=True):
     kit: str = "{}"  # JSON: automatic sizing result
     chat_step: int = 0
     project_id: Optional[str] = None
+    quote: str = "{}"  # quotation (M9) sent to the client after technical approval
+    financing: str = ""  # cash | bank | prosol, chosen by the client when accepting
+    signed_name: str = ""  # name typed by the client to accept the quotation and contract
+    signed_at: Optional[NaiveDatetime] = None
     note: str = ""
     created_at: NaiveDatetime = Field(default_factory=utcnow)
     updated_at: NaiveDatetime = Field(default_factory=utcnow)
@@ -382,3 +388,28 @@ class RequestFile(SQLModel, table=True):
     check_ok: Optional[bool] = None
     check_note: str = ""
     ts: NaiveDatetime = Field(default_factory=utcnow)
+
+
+class AdminStep(SQLModel, table=True):
+    """STEG / ANME administrative file of a project: one row per completed step."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    project_id: str = Field(foreign_key="project.project_id", index=True)
+    step: str  # file_ready | submitted | steg_approved | reception_requested | reception_passed | meter_installed
+    done_at: NaiveDatetime = Field(default_factory=utcnow)
+    user_id: str = "system"
+    note: str = ""
+
+
+class TestReport(SQLModel, table=True):
+    """Electrical tests done by the crew on site before leaving (commissioning)."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    project_id: str = Field(foreign_key="project.project_id", index=True)
+    dispatch_id: Optional[int] = None
+    ts: NaiveDatetime = Field(default_factory=utcnow)
+    user_id: str = ""
+    dc_voltage_v: float = 0
+    insulation_mohm: float = 0
+    earth_ohm: float = 0
+    checks: str = "{}"  # {"polarity": true, "earthing": true, "labels": true, "inverter_on": true}
+    ok: bool = False
+    reasons: str = "[]"

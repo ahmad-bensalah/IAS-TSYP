@@ -74,6 +74,31 @@ async def chat(code: str, text: str = Form("", max_length=1000), file: UploadFil
     return flow.client_view(s, r)
 
 
+class AcceptQuoteIn(BaseModel):
+    financing: str = Field(pattern="^(cash|bank|prosol)$")
+    signed_name: str = Field(min_length=3, max_length=80)
+
+
+@router.post("/public/requests/{code}/quote/accept", dependencies=[Depends(public_limit)])
+def accept_quote(code: str, body: AcceptQuoteIn, s: Session = Depends(get_session)):
+    r = by_code(s, code)
+    flow.accept_quote(s, r, body.financing, body.signed_name)
+    s.commit()
+    return flow.client_view(s, r)
+
+
+class DeclineIn(BaseModel):
+    reason: str = Field("", max_length=300)
+
+
+@router.post("/public/requests/{code}/quote/decline", dependencies=[Depends(public_limit)])
+def decline_quote(code: str, body: DeclineIn, s: Session = Depends(get_session)):
+    r = by_code(s, code)
+    flow.decline_quote(s, r, body.reason)
+    s.commit()
+    return flow.client_view(s, r)
+
+
 # ---------------------------------------------------------------- staff
 STAFF = Depends(require("pm", "tech_mgr"))
 
@@ -134,9 +159,9 @@ def reject(rid: str, body: NoteIn, user: m.Employee = Depends(require("pm")), s:
 @router.post("/requests/{rid}/approve")
 def approve(rid: str, user: m.Employee = Depends(require("tech_mgr")), s: Session = Depends(get_session)):
     r = by_id(s, rid)
-    p = flow.approve(s, r, user)
+    q = flow.approve(s, r, user)
     s.commit()
-    return {"project_id": p.project_id}
+    return {"status": r.status, "total_tnd": q["total_tnd"]}
 
 
 @router.post("/requests/{rid}/send-back")

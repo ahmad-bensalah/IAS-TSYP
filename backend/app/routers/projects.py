@@ -118,6 +118,9 @@ def create_project(body: ProjectIn, user: m.Employee = PM, s: Session = Depends(
             s.add(m.ProjectLine(project_id=pid, sku=k, qty=q))
     s.add(m.Event(project_id=pid, type="created", user_id=user.employee_id, to_state="NEW",
                   detail=f"Project created from template {body.template_id}"))
+    if p.steg_status == "approved":  # STEG file already done outside the app
+        for step in ("file_ready", "submitted", "steg_approved"):
+            s.add(m.AdminStep(project_id=pid, step=step, user_id=user.employee_id, note="recorded at creation"))
     s.flush()
     r = compat(s, p)
     if body.launch_date:
@@ -197,6 +200,26 @@ def act(pid: str, action: str, body: ActionIn, user: m.Employee = PM, s: Session
     ev = transition(s, p, action, user, **body.model_dump())
     s.commit()
     return {"project_id": pid, "state": p.state, "progress_pct": p.progress_pct, "event": ev.detail}
+
+
+@router.get("/projects/{pid}/admin-file", dependencies=[PM])
+def admin_file(pid: str, s: Session = Depends(get_session)):
+    from ..services import admin_file as af
+    return af.view(s, get_project(s, pid))
+
+
+class StepIn(BaseModel):
+    note: str = Field("", max_length=200)
+
+
+@router.post("/projects/{pid}/admin-file/{step}")
+def admin_step(pid: str, step: str, body: StepIn, user: m.Employee = Depends(require("pm")), s: Session = Depends(get_session)):
+    """STEG / ANME file: record the next step (in order)."""
+    from ..services import admin_file as af
+    p = get_project(s, pid)
+    af.mark(s, p, step, user, body.note)
+    s.commit()
+    return af.view(s, p)
 
 
 @router.get("/ranking", dependencies=[PM])

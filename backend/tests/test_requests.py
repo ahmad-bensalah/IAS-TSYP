@@ -75,11 +75,27 @@ def test_near_request_needs_engineer_visit_then_manager_approves(client, session
     assert r.status_code == 200 and r.json()["status"] == "KIT_PROPOSED" and r.json()["kit"]["ok"]
     assert client.post(f"/api/requests/{rid}/approve", headers=pm).status_code == 403  # technical manager only
     r = client.post(f"/api/requests/{rid}/approve", headers=login(client, "E18"))
-    assert r.status_code == 200
-    pid = r.json()["project_id"]
+    assert r.status_code == 200 and r.json()["status"] == "QUOTE_SENT"
+    v = client.get(f"/api/public/requests/{code}").json()
+    q = v["quote"]
+    assert v["progress"] == 43 and q["total_tnd"] > q["total_ht_tnd"] > q["equipment_tnd"] > 0
+    assert q["options"]["prosol"]["net_tnd"] < q["options"]["cash"]["net_tnd"] and q["savings_tnd_year"] > 0
+    name = session.get(m.InstallRequest, rid).name
+    # signature must be the client's name
+    assert client.post(f"/api/public/requests/{code}/quote/accept", json={"financing": "prosol", "signed_name": "Someone Else"}).status_code == 422
+    v = client.post(f"/api/public/requests/{code}/quote/accept", json={"financing": "prosol", "signed_name": name.upper()}).json()
+    pid = v["project_id"]
     d = client.get(f"/api/projects/{pid}", headers=pm).json()
-    assert d["state"] == "NEW" and d["compat"]["ok"]
-    assert client.get(f"/api/public/requests/{code}").json()["progress"] >= 45
+    assert d["state"] == "NEW" and d["compat"]["ok"] and d["payment_pct"] == 30
+    assert v["progress"] >= 45 and v["label"] == "We are preparing your STEG file"
+    # R11: no warehouses before STEG approval; the file is done in order
+    f = client.get(f"/api/projects/{pid}/admin-file", headers=pm).json()
+    assert f["next"] == "submitted"  # documents were complete at the visit
+    assert client.post(f"/api/projects/{pid}/admin-file/steg_approved", headers=pm, json={}).status_code == 409
+    assert client.post(f"/api/projects/{pid}/admin-file/submitted", headers=pm, json={"note": "ref 2026/481"}).status_code == 200
+    assert client.post(f"/api/projects/{pid}/admin-file/steg_approved", headers=pm, json={}).status_code == 200
+    assert client.get(f"/api/projects/{pid}", headers=pm).json()["steg_status"] == "approved"
+    assert client.post(f"/api/projects/{pid}/admin-file/reception_requested", headers=pm, json={}).status_code == 409  # after install
 
 
 def test_far_request_goes_to_chatbot_and_ai_spots_sonede(client, session, monkeypatch):
@@ -127,3 +143,12 @@ def test_assistant_answers_quote_requests_with_the_website_link(client, session)
     assert "https://greenpower.com.tn/#" in chat[-2]["text"] and chat[-1]["text"].startswith("Let's continue:")
     session.expire_all()
     assert session.get(m.InstallRequest, "R0004").chat_step == before  # same question, nothing skipped
+
+
+def test_client_can_decline_the_quotation(client, session):
+    code = session.get(m.InstallRequest, "R0007").tracking_code
+    v = client.get(f"/api/public/requests/{code}").json()
+    assert v["status"] == "QUOTE_SENT" and v["quote"]["lines"]
+    v = client.post(f"/api/public/requests/{code}/quote/decline", json={"reason": "Too expensive for now"}).json()
+    assert v["status"] == "DECLINED" and v["scene"] == "rejected"
+    assert client.post(f"/api/public/requests/{code}/quote/accept", json={"financing": "cash", "signed_name": "Nadia Ellouze"}).status_code == 409

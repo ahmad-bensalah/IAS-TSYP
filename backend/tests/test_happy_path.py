@@ -99,9 +99,25 @@ def test_full_happy_path(client):
     assert client.post(f"/api/crew/missions/{did}/timer/start", headers=crew_h).status_code == 200
     assert up("after").status_code == 200
     assert client.post(f"/api/crew/missions/{did}/timer/stop", headers=crew_h).status_code == 200
+    assert client.post(f"/api/crew/missions/{did}/finish", headers=crew_h).status_code == 409  # tests first
+    good = {"dc_voltage_v": 380, "insulation_mohm": 25, "earth_ohm": 12,
+            "checks": {"polarity": True, "earthing": True, "labels": True, "inverter_on": True}}
+    r = client.post(f"/api/crew/missions/{did}/tests", headers=crew_h, json={**good, "insulation_mohm": 0.4})
+    assert r.status_code == 200 and not r.json()["tests"]["ok"] and "Insulation" in r.json()["tests"]["reasons"][0]
+    assert client.post(f"/api/crew/missions/{did}/finish", headers=crew_h).status_code == 409  # failed test blocks
+    r = client.post(f"/api/crew/missions/{did}/tests", headers=crew_h, json=good)
+    assert r.json()["tests"]["ok"]
     r = client.post(f"/api/crew/missions/{did}/finish", headers=crew_h)
     assert r.status_code == 200, r.text
     assert state(client, pm, pid)["progress_pct"] == 95
+
+    # STEG reception and meter before the final check
+    r = client.post(f"/api/projects/{pid}/actions/final_check", headers=pm, json={"remaining_payment_received": True})
+    assert r.status_code == 409 and "meter" in r.text
+    nxt = client.get(f"/api/projects/{pid}/admin-file", headers=pm).json()["next"]
+    assert nxt == "reception_requested"
+    for step in ("reception_requested", "reception_passed", "meter_installed"):
+        assert client.post(f"/api/projects/{pid}/admin-file/{step}", headers=pm, json={}).status_code == 200
 
     r = client.post(f"/api/projects/{pid}/actions/final_check", headers=pm, json={"remaining_payment_received": True})
     assert r.status_code == 200, r.text
@@ -115,3 +131,25 @@ def test_full_happy_path(client):
     assert states == ["NEW", "DATE_PROPOSED", "ACCEPTED", "STOCK_REQUESTED", "PARTIAL_PICKED", "MERGED",
                       "DISPATCH_APPROVED", "LOADED", "ON_SITE", "INSTALLED", "DONE", "AFTER_SALES", "ARCHIVED"]
     assert all(e["ts"] and e["user_id"] for e in p["events"])
+
+
+def test_late_before_photo_is_traced_and_reported(client, session):
+    """Before photo more than 30 min after arrival: accepted, but logged and the manager is alerted."""
+    from datetime import timedelta
+    from sqlmodel import select
+    from app import models as mm
+    d = session.exec(select(mm.Dispatch).join(mm.Project, mm.Project.project_id == mm.Dispatch.project_id)
+                     .where(mm.Project.state == "ON_SITE")).first()
+    d.arrived_at = mm.utcnow() - timedelta(minutes=47)
+    session.add(d); session.commit()
+    for k in ("before", "after"):  # remove photos of this trip so the before photo can be taken now
+        for ph in session.exec(select(mm.Photo).where(mm.Photo.project_id == d.project_id, mm.Photo.kind == k)).all():
+            session.delete(ph)
+    session.commit()
+    crew_id = session.exec(select(mm.DispatchCrew).where(mm.DispatchCrew.dispatch_id == d.id)).first().employee_id
+    r = client.post(f"/api/crew/missions/{d.id}/photo", headers=login(client, crew_id), data={"kind": "before"},
+                    files={"file": ("x.png", png_bytes(), "image/png")})
+    assert r.status_code == 200, r.text
+    n = session.exec(select(mm.Notification).where(mm.Notification.title == f"{d.project_id}: late before photo")).first()
+    assert n and n.kind == "risk" and "47 min after arrival (limit 30 min)" in n.body
+    assert session.exec(select(mm.Event).where(mm.Event.project_id == d.project_id, mm.Event.type == "late_photo")).first()

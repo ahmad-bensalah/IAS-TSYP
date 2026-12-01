@@ -140,6 +140,7 @@ export default function ProjectDetail() {
         </div>
 
         <div className="flex flex-col gap-4 min-w-0">
+          <AdminFile pid={p.project_id} onChange={reload} />
           <Panel title="Warehouse carts" id="pd-carts" bodyClass="p-0">
             {p.carts.length === 0 ? <Empty art="box" title="No carts yet." body="Carts are created when you send the card to the warehouses." /> : (
               <ul>{p.carts.map((c: any) => (
@@ -225,5 +226,40 @@ export default function ProjectDetail() {
         </div>
       </Dialog>
     </div>
+  );
+}
+
+/** STEG / ANME administrative file: steps in order, the next one can be recorded here; tests from the crew. */
+function AdminFile({ pid, onChange }: { pid: string; onChange: () => void }) {
+  const { data, reload } = useFetch<any>(`/projects/${pid}/admin-file`);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<ApiError | null>(null);
+  useLiveRefresh(["project"], reload);
+  if (!data) return null;
+  const next = data.steps.find((x: any) => x.key === data.next);
+  const record = async () => {
+    setBusy(true); setErr(null);
+    try { await api(`/projects/${pid}/admin-file/${data.next}`, { body: { note } }); setNote(""); reload(); onChange(); }
+    catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
+  };
+  const t = data.test;
+  return (
+    <Panel title="Administrative file (STEG / ANME)" id="pd-admin">
+      <Stepper vertical steps={data.steps.map((x: any) => ({ label: x.label, done: !!x.done_at, current: x.key === data.next,
+        detail: x.done_at ? `${dayTime(x.done_at)}${x.note ? ` · ${x.note}` : ""}` : undefined }))} />
+      {t && <div className={`mt-4 rounded-lg p-3 text-sm ${t.ok ? "bg-ok-bg" : "bg-blocked-bg"}`}>
+        <p className="font-semibold">{t.ok ? "Electrical tests passed" : "Electrical tests failed"} <span className="font-normal text-muted">· {dayTime(t.ts)}</span></p>
+        <p className="mono mt-1">DC {t.dc_voltage_v} V · {t.insulation_mohm} MΩ · {t.earth_ohm} Ω</p>
+        {!t.ok && <ul className="list-disc pl-5 mt-1">{t.reasons.map((r: string) => <li key={r}>{r}</li>)}</ul>}</div>}
+      {next && (
+        <div className="mt-4 border-t border-line pt-4 flex flex-col gap-2">
+          {err && <ErrorState error={err} />}
+          {data.can_do_next ? <>
+            <Field label="Reference or note (optional)" htmlFor="afn"><Input id="afn" value={note} onChange={(e) => setNote(e.target.value)} placeholder="STEG file no." /></Field>
+            <Button variant="primary" loading={busy} onClick={record}>{`Record: ${next.label}`}</Button></>
+            : <p className="text-sm text-muted">{`Next: ${next.label}. Possible after the installation and passed electrical tests.`}</p>}
+        </div>)}
+    </Panel>
   );
 }

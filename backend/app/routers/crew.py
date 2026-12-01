@@ -13,11 +13,14 @@ from PIL import Image
 from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
+from .. import constants
 from .. import models as m
 from ..auth import current_user, require
 from ..config import settings
 from ..db import get_session
 from ..services import hardware
+from ..services.bus import notify
+from ..services.admin_file import latest_test, test_view
 from ..state_machine import TransitionError, current_carts, items_by_sku, log, project_lines, transition
 
 router = APIRouter(prefix="/api", tags=["crew"])
@@ -52,7 +55,9 @@ def mission_view(s: Session, d: m.Dispatch) -> dict:
             "planned_departure": d.planned_departure, "departed_at": d.departed_at, "arrived_at": d.arrived_at,
             "install_started_at": d.install_started_at, "install_finished_at": d.install_finished_at,
             "returned_at": d.returned_at, "photos": kinds, "install_hours": p.install_hours,
-            "carts_ready": all(x.status == "approved" for x in current_carts(s, p))}
+            "carts_ready": all(x.status == "approved" for x in current_carts(s, p)),
+            "tests": test_view(latest_test(s, p.project_id)),
+            "before_photo_max_min": constants.get_all(s)["before_photo_max_min"]}
 
 
 @router.get("/crew/missions")
@@ -126,6 +131,13 @@ async def photo(dispatch_id: int, kind: str = Form(..., pattern="^(before|after)
                  lat=d.arrived_lat if user.gps_consent_at else None, lon=d.arrived_lon if user.gps_consent_at else None)
     s.add(ph)
     log(s, p, f"photo_{kind}", user.employee_id, f"{kind.capitalize()} photo")
+    if kind == "before" and d.arrived_at:
+        limit = constants.get_all(s)["before_photo_max_min"]
+        late = (m.utcnow() - d.arrived_at).total_seconds() / 60
+        if late > limit:  # accepted (work must go on) but traced and reported at once
+            log(s, p, "late_photo", user.employee_id, f"Before photo {late:.0f} min after arrival (limit {limit:.0f} min)")
+            notify(s, f"{p.project_id}: late before photo", f"{late:.0f} min after arrival (limit {limit:.0f} min), {user.name}",
+                   to_role="pm", kind="risk", project_id=p.project_id)
     s.commit()
     return mission_view(s, d)
 
@@ -147,6 +159,26 @@ def timer(dispatch_id: int, what: str, user: m.Employee = CREW, s: Session = Dep
     else:
         raise HTTPException(404)
     log(s, p, f"timer_{what}", user.employee_id, f"Install timer {what} {m.utcnow():%H:%M}")
+    s.commit()
+    return mission_view(s, d)
+
+
+class TestsIn(BaseModel):
+    dc_voltage_v: float = Field(ge=0, le=2000)
+    insulation_mohm: float = Field(ge=0, le=10000)
+    earth_ohm: float = Field(ge=0, le=10000)
+    checks: dict[str, bool] = {}
+
+
+@router.post("/crew/missions/{dispatch_id}/tests")
+def tests(dispatch_id: int, body: TestsIn, user: m.Employee = CREW, s: Session = Depends(get_session)):
+    """Electrical tests on site after installing (commissioning). Leaving needs a passed report."""
+    from ..services.admin_file import record_tests
+    d = my_dispatch(s, dispatch_id, user)
+    p = s.get(m.Project, d.project_id)
+    if p.state != "ON_SITE" or not d.install_finished_at:
+        raise TransitionError("Run the tests on site, after stopping the install timer.")
+    record_tests(s, p, user, d.id, body.dc_voltage_v, body.insulation_mohm, body.earth_ohm, body.checks)
     s.commit()
     return mission_view(s, d)
 

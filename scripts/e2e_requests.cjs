@@ -40,11 +40,18 @@ const WHO = `Nour Test ${Date.now() % 100000}`;
   // 4. technical manager
   await as("E18", "/reviews");
   await page.getByText(WHO).click();
-  await page.getByRole("button", { name: "Approve kit and create project" }).click();
-  ok(await seen(page.getByText(/approved: project created/)), "technical manager approves; project created");
-  // 5. client again
+  await page.getByRole("button", { name: "Approve kit and send the quotation" }).click();
+  ok(await seen(page.getByText(/quotation sent to the client/)), "technical manager approves; quotation sent");
+  // 5. client: quotation, PROSOL, signature
   await page.goto(`${BASE}/track/${code}`, { waitUntil: "networkidle" });
-  ok(await seen(page.getByText(/4\d%/).first()), "client progress moved forward");
+  ok(await seen(page.getByText("Your quotation", { exact: true })), "client sees the quotation with savings and payback");
+  await page.locator("#sig").fill("someone else");
+  await page.getByRole("checkbox", { name: /I accept this quotation/ }).check();
+  await page.getByRole("button", { name: "Accept and sign" }).click();
+  ok(await seen(page.getByText(/exactly as on the request/)), "signature must match the client's name");
+  await page.locator("#sig").fill(WHO);
+  await page.getByRole("button", { name: "Accept and sign" }).click();
+  ok(await seen(page.getByText("Your contract")) && await seen(page.getByText(/preparing your STEG file/).first()), "signed: project created, STEG file shown to the client");
   ok(errors.length === 0, "no JavaScript errors" + (errors.length ? ": " + errors.join(" | ") : ""));
   await b.close();
 })();

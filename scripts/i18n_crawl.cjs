@@ -24,7 +24,7 @@ const ACC = Object.fromEntries(fs.readFileSync(path.join(__dirname, "..", "data"
   };
   await go("/login"); await page.locator("#email").fill("x@y.z"); await page.locator("#pw").fill("bad"); await click(page.getByRole("button", { name: /Sign in|Se connecter/ }));
   await go("/request"); await go("/track"); await go("/track/NOPE000000");
-  for (const c of ["SFX7Q2M9KA", "THY9C3L5WD", "MDN2H7P4QE", "SKE5V1R8MF", "AGR3K6W2ZT"]) await go(`/track/${c}`);
+  for (const c of ["SFX7Q2M9KA", "THY9C3L5WD", "MDN2H7P4QE", "SKE5V1R8MF", "AGR3K6W2ZT", "QTE8P2L6XN"]) await go(`/track/${c}`);
 
   await as("E01");
   for (const u of ["/pm", "/pm/requests", "/pm/ranking", "/pm/dispatch", "/pm/map", "/pm/archive", "/pm/users", "/pm/admin", "/account"]) {

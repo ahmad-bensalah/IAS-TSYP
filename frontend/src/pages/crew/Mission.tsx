@@ -48,6 +48,43 @@ function Consent({ onDone }: { onDone: () => void }) {
   );
 }
 
+const CHECKS: [string, string][] = [["polarity", "DC polarity correct"], ["earthing", "Frames and rails earthed"],
+  ["labels", "Warning labels fixed"], ["inverter_on", "Inverter running on the grid"]];
+
+/** Commissioning tests: three measures and four checks. The crew cannot leave the site before they pass. */
+function TestsForm({ last, busy, onSend }: { last: any; busy: boolean; onSend: (b: any) => void }) {
+  const [v, setV] = useState({ dc: "", ins: "", earth: "" });
+  const [c, setC] = useState<Record<string, boolean>>({});
+  const n = (x: string) => Number(x.replace(",", "."));
+  const ready = [v.dc, v.ins, v.earth].every((x) => x !== "" && !Number.isNaN(n(x)));
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="font-semibold">Electrical tests before leaving</p>
+      {last && !last.ok && <ul className="rounded-lg bg-blocked-bg text-blocked text-sm p-3 list-disc pl-6">{last.reasons.map((r: string) => <li key={r}>{r}</li>)}</ul>}
+      <div className="grid grid-cols-3 gap-2">
+        <Field label="DC voltage (V)" htmlFor="tdc"><Input id="tdc" inputMode="decimal" value={v.dc} onChange={(e) => setV({ ...v, dc: e.target.value })} className="h-12 text-center mono" /></Field>
+        <Field label="Insulation (MΩ)" htmlFor="tins"><Input id="tins" inputMode="decimal" value={v.ins} onChange={(e) => setV({ ...v, ins: e.target.value })} className="h-12 text-center mono" /></Field>
+        <Field label="Earth (Ω)" htmlFor="tea"><Input id="tea" inputMode="decimal" value={v.earth} onChange={(e) => setV({ ...v, earth: e.target.value })} className="h-12 text-center mono" /></Field>
+      </div>
+      <div className="flex flex-col">{CHECKS.map(([k, l]) => (
+        <label key={k} className="flex items-center gap-3 h-11 cursor-pointer"><input type="checkbox" className="w-5 h-5" checked={!!c[k]} onChange={(e) => setC({ ...c, [k]: e.target.checked })} />{l}</label>))}</div>
+      <Button size="xl" variant="success" className="rounded-full font-semibold" loading={busy} disabled={!ready}
+        onClick={() => onSend({ dc_voltage_v: n(v.dc), insulation_mohm: n(v.ins), earth_ohm: n(v.earth), checks: c })}>Save test report</Button>
+    </div>
+  );
+}
+
+/** Before photo within N minutes of arrival (traceability); after that it is still taken but reported. */
+function PhotoDeadline({ arrived, limit }: { arrived: string; limit: number }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  const left = Math.round((new Date(arrived).getTime() + limit * 60000 - now) / 1000);
+  const mm = String(Math.floor(Math.abs(left) / 60)).padStart(2, "0"), ss = String(Math.abs(left) % 60).padStart(2, "0");
+  return left >= 0
+    ? <p className={cx("text-center font-medium", left < 300 ? "text-risk" : "text-muted")}>{`Before photo within ${limit} min of arrival: ${mm}:${ss} left`}</p>
+    : <p className="text-center font-medium text-blocked">{`Late by ${mm}:${ss}. Take it now: the office will be told.`}</p>;
+}
+
 function Elapsed({ since }: { since: string }) {
   const [, tick] = useState(0);
   useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 1000); return () => clearInterval(t); }, []);
@@ -103,6 +140,7 @@ export default function Mission() {
     { label: "Before photo", done: !!m.photos.before },
     { label: "Install timer", done: !!m.install_finished_at, detail: m.install_started_at && `${time(m.install_started_at)}–${m.install_finished_at ? time(m.install_finished_at) : "running"}` },
     { label: "After photo", done: !!m.photos.after },
+    { label: "Electrical tests", done: !!m.tests?.ok, detail: m.tests && !m.tests.ok ? "failed, fix and test again" : undefined },
     { label: "Back at warehouse", done: m.state === "INSTALLED" || !!m.returned_at },
   ];
   const cur = steps.findIndex((s) => !s.done);
@@ -119,12 +157,15 @@ export default function Mission() {
       : <p className="text-risk flex gap-2"><OctagonX size={18} aria-hidden />Carts are not all approved yet. Wait for the warehouses.</p>;
   else if (m.state === "LOADED" && !m.departed_at) action = <Button size="xl" variant="success" className="rounded-full font-semibold" loading={busy === "dep"} onClick={() => step("dep", () => api(`${base}/depart`, { body: {} }), "Departure recorded")}>Record departure</Button>;
   else if (m.state === "LOADED") action = <Button size="xl" variant="success" className="rounded-full font-semibold" loading={busy === "arrive"} icon={<MapPin size={20} aria-hidden />} onClick={arrive}>I have arrived</Button>;
-  else if (m.state === "ON_SITE" && !m.photos.before) action = <PhotoBtn kind="before" />;
+  else if (m.state === "ON_SITE" && !m.photos.before) action = <div className="flex flex-col gap-3">
+    <PhotoDeadline arrived={m.arrived_at} limit={m.before_photo_max_min} /><PhotoBtn kind="before" /></div>;
   else if (m.state === "ON_SITE" && !m.install_started_at) action = <Button size="xl" variant="success" className="rounded-full font-semibold" icon={<Timer size={20} aria-hidden />} loading={busy === "ts"} onClick={() => step("ts", () => api(`${base}/timer/start`, { body: {} }), "Install timer started")}>Start install timer</Button>;
   else if (m.state === "ON_SITE" && !m.install_finished_at)
     action = <div className="flex flex-col gap-3"><p className="text-center">Installing for <Elapsed since={m.install_started_at} /> <span className="text-sm text-muted">(standard {m.install_hours} h)</span></p>
       <Button size="xl" variant="success" className="rounded-full font-semibold" loading={busy === "tst"} onClick={() => step("tst", () => api(`${base}/timer/stop`, { body: {} }), "Install timer stopped")}>Stop timer, installation done</Button></div>;
   else if (m.state === "ON_SITE" && !m.photos.after) action = <PhotoBtn kind="after" />;
+  else if (m.state === "ON_SITE" && !m.tests?.ok) action = <TestsForm last={m.tests} busy={busy === "tests"}
+    onSend={(body) => step("tests", () => api(`${base}/tests`, { body }), "Test report saved")} />;
   else if (m.state === "ON_SITE") action = <Button size="xl" variant="success" className="rounded-full font-semibold" loading={busy === "fin"} onClick={() => step("fin", () => api(`${base}/finish`, { body: {} }), "Back at warehouse. Mission closed.")}>Back at the warehouse</Button>;
   else if (m.state === "INSTALLED") action = <p className="text-ok font-medium text-center">Mission complete. The manager does the final check.</p>;
   else if (m.state === "STOCK_REQUESTED" || m.ticket_id) action = <p className="text-blocked">Incident ticket {m.ticket_id}: the warehouses are re-picking. Your trip restarts after the gate check.</p>;

@@ -39,8 +39,8 @@ Other commands:
 
 | Command | Does |
 |---|---|
-| `make test` | 36 backend tests: every transition, forbidden transitions, the engines, privacy, login, the full happy path |
-| `make e2e` | browser end-to-end tests (Playwright): project life cycle (15 checks), client requests (6), user management (8), languages (11); needs `make demo` running and a fresh database |
+| `make test` | 41 backend tests: every transition, forbidden transitions, the engines, privacy, login, the full happy path |
+| `make e2e` | browser end-to-end tests (Playwright): project life cycle (19 checks), client requests (8), user management (8), languages (11), live notifications (7); needs `make demo` running and a fresh database |
 | `make simulate` | the December experiment: 100 seeds, CSV and charts in `simulation/out/` |
 
 ## Languages
@@ -49,6 +49,15 @@ The whole platform (staff screens, client portal, assistant, server messages) is
 Use the FR / EN switch in the top bar; the choice is kept in the browser, and French is the default for
 French-language browsers. Translations are in `frontend/src/i18n/`; `node scripts/i18n_crawl.cjs` (dev
 server running) visits every screen in French and lists any text still missing.
+
+## From request to running system
+
+Client request (portal, phone or office) → manager acceptance → site visit (≤ 100 km) or online assistant →
+automatic sizing (M8) → technical approval → **quotation** (M9: price, savings, payback; cash, bank loan or
+PROSOL Elec) → client signs online → project → **STEG / ANME file** (submitted, approval; no warehouses before
+it) → warehouses, dispatch, gate → crew on site (departure and arrival times, before photo within 30 min of
+arrival, after photo, **electrical tests**) → **STEG reception and meter** → final check → after-sales.
+Notifications are live and open the item they are about. Quotation prices are editable constants (admin page).
 
 ## Client portal
 

@@ -40,6 +40,23 @@ DEFAULTS: dict[str, tuple[str, str, str]] = {
     "specific_yield": ("1600", "M8", "Yearly production per kWp in Sfax, kWh/kWp (assumption)"),
     "usable_roof_ratio": ("0.6", "M8", "Share of the roof area usable for panels (setbacks, access)"),
     "survey_radius_km": ("100", "M8", "Site visit by a technical engineer up to this road distance from Sfax; chatbot beyond"),
+    # --- M9 quotation (all prices are assumptions, edit them here)
+    "margin_pct": ("25", "M9", "Margin on equipment cost, % (assumption)"),
+    "labour_tnd_per_kwp": ("300", "M9", "Installation labour, TND per kWp (assumption)"),
+    "admin_fees_tnd": ("250", "M9", "STEG file, reception and metering fees, TND (assumption)"),
+    "vat_pct": ("19", "M9", "VAT on the quotation, % (assumption)"),
+    "tariff_tnd_kwh": ("0.30", "M9", "Average STEG price paid per kWh by a household, TND (assumption)"),
+    "prosol_subsidy_tnd_per_kwp": ("500", "M9", "ANME PROSOL Elec subsidy, TND per kWp (assumption)"),
+    "prosol_subsidy_cap_tnd": ("1500", "M9", "ANME PROSOL Elec subsidy cap, TND (assumption)"),
+    "deposit_cash_pct": ("50", "M9", "Deposit at signature when paying cash, %"),
+    "deposit_prosol_pct": ("30", "M9", "Deposit at signature with PROSOL, %"),
+    "quote_valid_days": ("30", "M9", "Quotation validity, days"),
+    # --- field traceability
+    "before_photo_max_min": ("30", "crew", "Maximum minutes between arrival on site and the before photo"),
+    # --- commissioning tests
+    "test_min_insulation_mohm": ("1", "tests", "Minimum DC insulation resistance, MΩ"),
+    "test_max_earth_ohm": ("100", "tests", "Maximum earth resistance, Ω (assumption)"),
+    "test_max_dc_v": ("1000", "tests", "Maximum DC string voltage (breaker and cable rating), V"),
     # --- workflow
     "idle_alert_minutes": ("2880", "workflow", "Idle alert after this long in DATE_PROPOSED (48 h)"),
     "idle_alert_minutes_demo": ("1", "workflow", "Idle alert in demo mode"),

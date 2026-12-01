@@ -201,7 +201,7 @@ def _approve_dispatch(s, p, user, kw):
     names = ", ".join(s.get(m.Employee, c.employee_id).name + (" (driver)" if c.is_driver else "") for c in crew)
     for c in crew:
         notify(s, f"New mission {dsp.date:%a %d %b}", f"Project {p.project_id}, vehicle {veh.plate_fake}",
-               to_user=c.employee_id, project_id=p.project_id)
+               to_user=c.employee_id, project_id=p.project_id, link="/crew")
     return f"Vehicle {veh.plate_fake} ({veh.model}), crew: {names}, trip {dsp.trip_id}"
 
 
@@ -244,8 +244,11 @@ def _arrive(s, p, user, kw):
 def _finish(s, p, user, kw):
     kinds = {ph.kind for ph in s.exec(select(m.Photo).where(m.Photo.project_id == p.project_id)).all()}
     dsp = active_dispatch(s, p.project_id)
+    from .services.admin_file import latest_test
+    t = latest_test(s, p.project_id)
     missing = [x for x, ok in (("before photo", "before" in kinds), ("after photo", "after" in kinds),
-                               ("install timer stopped", dsp and dsp.install_finished_at)) if not ok]
+                               ("install timer stopped", dsp and dsp.install_finished_at),
+                               ("electrical tests passed", t is not None and t.ok)) if not ok]
     if missing:
         raise TransitionError("Cannot finish yet. Missing: " + ", ".join(missing) + ".", missing)
     from .models import utcnow
@@ -259,6 +262,9 @@ def _finish(s, p, user, kw):
 
 
 def _final_check(s, p, user, kw):
+    from .services.admin_file import done_steps
+    if "meter_installed" not in done_steps(s, p.project_id):
+        raise TransitionError("STEG reception and the meter installation must be recorded first (administrative file).", status=409)
     if not kw.get("remaining_payment_received"):
         raise TransitionError("Record the remaining payment before the final check.", status=422)
     p.remaining_paid = True

@@ -1,10 +1,10 @@
 // Client portal (public): request an installation, then follow it with a tracking code.
-import { ArrowRight, Bot, CalendarClock, ClipboardCheck, HardHat, Home, Paperclip, PackageCheck, Send, Sun, Truck, Wrench } from "lucide-react";
+import { ArrowRight, Bot, Check, Printer, CalendarClock, ClipboardCheck, HardHat, Home, Paperclip, PackageCheck, Send, Sun, Truck, Wrench } from "lucide-react";
 import { FormEvent, ReactNode, useEffect, useRef, useState } from "react";
 import { LangSwitch } from "../lib/i18n";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError } from "../lib/api";
-import { dayTime } from "../lib/format";
+import { dayTime, num } from "../lib/format";
 import { Button, cx, ErrorState, Field, Input } from "../ui";
 import MapView from "../ui/MapView";
 import Scene from "./Scene";
@@ -176,6 +176,8 @@ export function TrackPage() {
               </div>
             </div>
           </section>
+          {v.quote && v.status === "QUOTE_SENT" && <QuoteCard code={code} v={v} onUpdate={setV} />}
+          {v.quote && v.signed_at && <QuoteSummary v={v} />}
           <section className="panel rounded-2xl p-6" aria-label="Updates">
             <h2 className="font-semibold mb-3">Updates</h2>
             <ol className="flex flex-col gap-3">{[...v.events].reverse().map((e: any, i: number) => (
@@ -190,10 +192,118 @@ export function TrackPage() {
               <h2 className="font-semibold">What happens next</h2>
               <p className="text-muted mt-2">{v.status === "SUBMITTED" ? "Our project manager reviews your request. Within 100 km of Sfax our engineers visit you; further away, our online assistant collects the details." :
                 v.status === "SURVEY_SCHEDULED" ? "Our technical engineers will check your roof, your electrical panel and your STEG bills. Please have your last 12 STEG bills ready." :
+                  v.status === "QUOTE_SENT" ? "Review your quotation, choose how to pay and sign it with your name to start your project." :
+                  v.status === "DECLINED" ? "You declined the quotation. Contact us if you change your mind." :
                   v.project_id ? "Your installation is planned. This page updates at every step." : "Our technical manager reviews your system design."}</p>
               <p className="mt-4 text-sm text-muted">Tracking code</p><p className="mono text-lg">{v.tracking_code}</p>
+              {v.admin_file && <div className="mt-5 border-t border-line pt-4">
+                <h3 className="font-semibold mb-2">Your STEG file</h3>
+                <ol className="flex flex-col gap-2">{v.admin_file.map((a: any) => (
+                  <li key={a.label} className="flex items-start gap-2 text-sm">
+                    <span className={cx("w-5 h-5 rounded-full grid place-items-center shrink-0 mt-0.5", a.done_at ? "bg-ok text-white" : "border border-line-strong")}>{a.done_at && <Check size={12} aria-hidden />}</span>
+                    <span><span className={a.done_at ? "" : "text-muted"}>{a.label}</span>{a.done_at && <span className="block text-xs text-muted">{dayTime(a.done_at)}</span>}</span></li>))}</ol>
+              </div>}
             </aside>)}
       </div>
     </PortalShell>
+  );
+}
+
+const FIN: [string, string, string][] = [
+  ["cash", "Cash", "Deposit at signature, the rest after the STEG reception."],
+  ["bank", "Bank loan", "Your bank pays GPC once the loan is approved."],
+  ["prosol", "PROSOL Elec", "ANME subsidy deducted; deposit at signature."],
+];
+
+/** The quotation: price, savings, payback, way to pay, and signature (full name) to accept it and the contract. */
+function QuoteCard({ code, v, onUpdate }: { code: string; v: any; onUpdate: (x: any) => void }) {
+  const q = v.quote;
+  const [fin, setFin] = useState("prosol");
+  const [name, setName] = useState("");
+  const [agree, setAgree] = useState(false);
+  const [showLines, setShowLines] = useState(false);
+  const [declining, setDeclining] = useState(false);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<ApiError | null>(null);
+  const o = q.options[fin];
+  const send = async (path: string, body: any) => {
+    setBusy(true); setErr(null);
+    try { onUpdate(await api(`/public/requests/${code}/quote/${path}`, { body })); } catch (x) { setErr(x as ApiError); } finally { setBusy(false); }
+  };
+  return (
+    <section className="panel rounded-2xl p-6 print:shadow-none" aria-label="Your quotation">
+      <div className="flex items-start justify-between gap-3">
+        <div><h2 className="text-lg font-semibold">Your quotation</h2>
+          <p className="text-sm text-muted">{`${q.kwp} kWp grid-connected system · valid ${q.valid_days} days`}</p></div>
+        <Button className="no-print" onClick={() => window.print()} icon={<Printer size={16} aria-hidden />}>Print / PDF</Button>
+      </div>
+      <div className="grid grid-cols-3 gap-3 mt-5">
+        <div className="rounded-xl bg-paper p-3"><p className="text-xs text-muted">Total incl. VAT</p><p className="text-xl font-semibold tabular-nums">{`${num(q.total_tnd)} TND`}</p></div>
+        <div className="rounded-xl bg-ok-bg p-3"><p className="text-xs text-muted">Savings per year</p><p className="text-xl font-semibold text-ok tabular-nums">{num(q.savings_tnd_year)} TND</p></div>
+        <div className="rounded-xl bg-brand-tint p-3"><p className="text-xs text-muted">Payback</p><p className="text-xl font-semibold text-brand tabular-nums">{`${num(o.payback_years, 1)} years`}</p></div>
+      </div>
+      <dl className="mt-5 grid grid-cols-[1fr_auto] gap-y-1.5 text-sm">
+        <dt>{`Equipment (${q.lines.length} items)`}</dt><dd className="tabular-nums text-right">{num(q.equipment_tnd)} TND</dd>
+        <dt>Installation</dt><dd className="tabular-nums text-right">{num(q.labour_tnd)} TND</dd>
+        <dt>STEG file, reception and meter</dt><dd className="tabular-nums text-right">{num(q.admin_tnd)} TND</dd>
+        <dt className="text-muted">{`VAT ${num(q.vat_pct)}%`}</dt><dd className="tabular-nums text-right text-muted">{num(q.vat_tnd)} TND</dd>
+        <dt className="font-semibold border-t border-line pt-1.5">Total incl. VAT</dt><dd className="font-semibold tabular-nums text-right border-t border-line pt-1.5">{num(q.total_tnd)} TND</dd>
+      </dl>
+      <button type="button" onClick={() => setShowLines(!showLines)} className="mt-2 text-sm text-brand hover:underline cursor-pointer no-print">{showLines ? "Hide the equipment list" : "Show the equipment list"}</button>
+      {(showLines) && <table className="w-full text-sm mt-2"><tbody>{q.lines.map((l: any) => (
+        <tr key={l.sku} className="border-t border-line"><td className="py-1.5 pr-2"><span className="mono">{l.sku}</span> <span className="text-muted">{l.name}</span></td>
+          <td className="text-right tabular-nums">{l.qty} × {num(l.unit_tnd)}</td><td className="text-right tabular-nums pl-3">{num(l.total_tnd)} TND</td></tr>))}</tbody></table>}
+      <p className="mt-4 text-sm text-muted">{`About ${num(q.production_kwh)} kWh a year at ${q.tariff_tnd_kwh} TND/kWh: about ${num(q.lifetime_savings_tnd)} TND saved over 25 years.`}</p>
+
+      <fieldset className="mt-6 no-print">
+        <legend className="font-semibold mb-2">How will you pay?</legend>
+        <div className="grid sm:grid-cols-3 gap-2">{FIN.map(([k, label, hint]) => {
+          const x = q.options[k];
+          return (
+            <label key={k} className={cx("rounded-xl border p-3 cursor-pointer flex flex-col gap-1", fin === k ? "border-brand bg-brand-tint" : "border-line hover:bg-paper")}>
+              <span className="flex items-center gap-2 font-medium"><input type="radio" name="fin" checked={fin === k} onChange={() => setFin(k)} />{label}</span>
+              <span className="text-xs text-muted">{hint}</span>
+              <span className="text-sm tabular-nums">{x.subsidy_tnd > 0 && <span className="block text-ok">{`− ${num(x.subsidy_tnd)} TND subsidy`}</span>}
+                <span className="block">{`You pay ${num(x.net_tnd)} TND`}</span>{x.deposit_pct < 100 && <span className="block text-muted">{`deposit ${num(x.deposit_tnd)} TND (${x.deposit_pct}%)`}</span>}</span>
+            </label>);
+        })}</div>
+      </fieldset>
+
+      {err && <div className="mt-4"><ErrorState error={err} /></div>}
+      {!declining ? (
+        <div className="mt-6 flex flex-col gap-3 no-print">
+          <Field label="Sign with your full name" htmlFor="sig" hint={`Type it as on your request: ${v.full_name}`}>
+            <Input id="sig" value={name} onChange={(e) => setName(e.target.value)} className="h-11" autoComplete="name" /></Field>
+          <label className="flex items-start gap-2 text-sm cursor-pointer"><input type="checkbox" className="w-4 h-4 mt-0.5" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
+            I accept this quotation and the installation contract. GPC prepares my STEG file and plans the installation.</label>
+          <div className="flex flex-wrap gap-3 justify-between">
+            <button type="button" onClick={() => setDeclining(true)} className="text-sm text-muted hover:text-ink underline cursor-pointer">Decline the quotation</button>
+            <Button variant="success" size="lg" loading={busy} disabled={!agree || name.trim().length < 3} icon={<Check size={17} aria-hidden />}
+              onClick={() => send("accept", { financing: fin, signed_name: name })}>Accept and sign</Button>
+          </div>
+        </div>) : (
+        <div className="mt-6 flex flex-col gap-3 no-print">
+          <Field label="Why? (optional)" htmlFor="dr"><Input id="dr" value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+          <div className="flex gap-3 justify-end"><Button onClick={() => setDeclining(false)}>Back</Button>
+            <Button variant="danger" loading={busy} onClick={() => send("decline", { reason })}>Decline</Button></div>
+        </div>)}
+    </section>
+  );
+}
+
+function QuoteSummary({ v }: { v: any }) {
+  const q = v.quote, o = q.options[v.financing];
+  const label = FIN.find((f) => f[0] === v.financing)?.[1];
+  return (
+    <section className="panel rounded-2xl p-6" aria-label="Your contract">
+      <h2 className="font-semibold">Your contract</h2>
+      <p className="text-sm text-muted mt-1">Signed {dayTime(v.signed_at)} · <span>{label}</span></p>
+      <div className="grid grid-cols-3 gap-3 mt-4 text-sm">
+        <div><p className="text-muted">You pay</p><p className="font-semibold tabular-nums">{num(o.net_tnd)} TND</p></div>
+        <div><p className="text-muted">Savings per year</p><p className="font-semibold tabular-nums">{num(q.savings_tnd_year)} TND</p></div>
+        <div><p className="text-muted">Payback</p><p className="font-semibold tabular-nums">{`${num(o.payback_years, 1)} years`}</p></div>
+      </div>
+    </section>
   );
 }

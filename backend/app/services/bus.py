@@ -7,6 +7,7 @@ import asyncio
 import json
 from dataclasses import dataclass
 
+from sqlalchemy import event
 from sqlmodel import Session
 
 from ..models import Notification
@@ -56,11 +57,28 @@ def _put(q: asyncio.Queue, msg: str):
         q.put_nowait(msg)
 
 
+ROLE_HOME = {"wh1": "/warehouse", "wh2": "/warehouse", "purchasing": "/purchasing", "tech_mgr": "/reviews", "tech_eng": "/visits"}
+
+
 def notify(s: Session, title: str, body: str = "", *, to_role: str | None = None, to_user: str | None = None,
-           kind: str = "info", project_id: str | None = None) -> Notification:
-    n = Notification(title=title, body=body, to_role=to_role, to_user=to_user, kind=kind, project_id=project_id)
+           kind: str = "info", project_id: str | None = None, link: str = "") -> Notification:
+    """Stored now, pushed to the open screens only once the transaction is committed (never for a rollback)."""
+    if not link:
+        link = f"/pm/projects/{project_id}" if project_id and to_role == "pm" else ROLE_HOME.get(to_role or "", "")
+    n = Notification(title=title, body=body, to_role=to_role, to_user=to_user, kind=kind, project_id=project_id, link=link)
     s.add(n)
     s.flush()
-    publish("notification", {"id": n.id, "title": title, "body": body, "level": kind, "project_id": project_id},
-            to_role=to_role, to_user=to_user)
+    s.info.setdefault("gpc_pending", []).append(
+        ({"id": n.id, "title": title, "body": body, "level": kind, "project_id": project_id, "link": link, "ts": n.ts}, to_role, to_user))
     return n
+
+
+@event.listens_for(Session, "after_commit")
+def _push(session):
+    for data, role, user in session.info.pop("gpc_pending", []):
+        publish("notification", data, to_role=role, to_user=user)
+
+
+@event.listens_for(Session, "after_rollback")
+def _drop(session):
+    session.info.pop("gpc_pending", None)

@@ -63,7 +63,7 @@ function lookup(s: string): string | null {
     if (m) return typeof fn === "string" ? s.replace(re, fn) : fn(m, translate);
   }
   // long texts: translate sentence by sentence
-  const parts = s.split(/(?<=[.!?:])\s+(?=[A-Z0-9])/);
+  const parts = s.split(/(?<=[.!?])\s+(?=[A-Z0-9])/);
   if (parts.length > 1) {
     const tr = parts.map((p) => lookup(p));
     if (tr.every((x) => x !== null)) return tr.join(" ");

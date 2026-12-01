@@ -1,6 +1,6 @@
 // Client requests, staff side: manager inbox, technical engineer visits, technical manager reviews.
 import { Bot, CalendarClock, Check, CheckCircle2, ClipboardList, FileImage, HardHat, MapPin, OctagonX, Phone, Plus, ShieldCheck, Sparkles, Undo2 } from "lucide-react";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError, getToken } from "../../lib/api";
 import { day, dayTime, isoDay, num } from "../../lib/format";
@@ -14,7 +14,8 @@ import MapView from "../../ui/MapView";
 
 const STATUS: Record<string, [string, "risk" | "brand" | "ok" | "blocked" | "neutral"]> = {
   SUBMITTED: ["New", "risk"], SURVEY_SCHEDULED: ["Visit planned", "brand"], CHATBOT: ["Assistant", "brand"], INFO_COMPLETE: ["Info complete", "brand"],
-  KIT_PROPOSED: ["Kit to review", "risk"], APPROVED: ["Project created", "ok"], REJECTED: ["Declined", "blocked"],
+  KIT_PROPOSED: ["Kit to review", "risk"], QUOTE_SENT: ["Quote sent", "brand"], APPROVED: ["Project created", "ok"], REJECTED: ["Declined", "blocked"],
+  DECLINED: ["Quote declined", "blocked"],
 };
 const fileUrl = (id: number) => `/api/request-files/${id}?token=${encodeURIComponent(getToken() ?? "")}`;
 const RADIUS = 100;
@@ -85,6 +86,7 @@ export function RequestsInbox() {
   const [err, setErr] = useState<ApiError | null>(null);
   const [params, setParams] = useSearchParams();
   const adding = params.get("new") === "1";
+  useEffect(() => { const o = params.get("open"); if (o) setOpen(o); }, [params]);
   const [nf, setNf] = useState({ name: "", phone: "", address: "", lat: 34.7406, lon: 10.7603 });
   const [picked, setPicked] = useState(false);
   const [made, setMade] = useState<{ tracking_code: string; request_id: string } | null>(null);
@@ -95,7 +97,7 @@ export function RequestsInbox() {
     try { setMade(await api<any>("/requests", { body: nf })); reload(); } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
   };
   const closeNew = () => { setParams({}); setMade(null); setPicked(false); setNf({ name: "", phone: "", address: "", lat: 34.7406, lon: 10.7603 }); };
-  const list = rows.filter((r) => (tab === "new" ? r.status === "SUBMITTED" : tab === "study" ? ["SURVEY_SCHEDULED", "CHATBOT", "INFO_COMPLETE", "KIT_PROPOSED"].includes(r.status) : ["APPROVED", "REJECTED"].includes(r.status)));
+  const list = rows.filter((r) => (tab === "new" ? r.status === "SUBMITTED" : tab === "study" ? ["SURVEY_SCHEDULED", "CHATBOT", "INFO_COMPLETE", "KIT_PROPOSED", "QUOTE_SENT"].includes(r.status) : ["APPROVED", "REJECTED", "DECLINED"].includes(r.status)));
   const r = rows.find((x) => x.request_id === open);
   const act = async (fn: () => Promise<any>, ok: string) => {
     setBusy(true); setErr(null);
@@ -115,8 +117,8 @@ export function RequestsInbox() {
       <section className="panel">
         <div className="px-5 pt-2"><Tabs value={tab} onChange={setTab} tabs={[
           { key: "new", label: "New", count: rows.filter((x) => x.status === "SUBMITTED").length },
-          { key: "study", label: "In study", count: rows.filter((x) => ["SURVEY_SCHEDULED", "CHATBOT", "INFO_COMPLETE", "KIT_PROPOSED"].includes(x.status)).length },
-          { key: "closed", label: "Closed", count: rows.filter((x) => ["APPROVED", "REJECTED"].includes(x.status)).length }]} /></div>
+          { key: "study", label: "In study", count: rows.filter((x) => ["SURVEY_SCHEDULED", "CHATBOT", "INFO_COMPLETE", "KIT_PROPOSED", "QUOTE_SENT"].includes(x.status)).length },
+          { key: "closed", label: "Closed", count: rows.filter((x) => ["APPROVED", "REJECTED", "DECLINED"].includes(x.status)).length }]} /></div>
         {data && list.length === 0 && <Empty art="check" title="Nothing here." />}
         {list.map((x) => (
           <button key={x.request_id} onClick={() => { setOpen(x.request_id); setErr(null); setEng(engs.data?.[0]?.employee_id ?? ""); }}
@@ -175,6 +177,8 @@ export function RequestsInbox() {
               </div>)}
             {r.status === "SUBMITTED" && <Field label="Reason, if you decline" htmlFor="why"><Input id="why" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Outside our service area" /></Field>}
             {r.engineer_name && <p className="text-sm"><span className="text-muted">Engineer</span> {r.engineer_name}{r.visit_at && `, ${dayTime(r.visit_at)}`}</p>}
+            {r.quote && <p className="text-sm rounded-lg bg-paper p-3"><span className="text-muted">Quotation</span> <span className="font-semibold">{num(r.quote.total_tnd)} TND</span>
+              {r.financing ? <> · signed, {r.financing === "prosol" ? "PROSOL Elec" : r.financing === "bank" ? "bank loan" : "cash"}</> : r.status === "QUOTE_SENT" ? " · waiting for the client" : ""}</p>}
             {r.project_id && <Link to={`/pm/projects/${r.project_id}`} className="text-brand hover:underline">Open project {r.project_id}</Link>}
             <ol className="flex flex-col gap-2 border-t border-line pt-4">{r.events.map((e: any) => (
               <li key={e.id} className="text-sm"><span className="text-muted mono text-xs mr-2">{dayTime(e.ts)}</span>{e.text}</li>))}</ol>
@@ -192,6 +196,8 @@ export function Visits() {
   const { data, error, reload } = useFetch<any[]>("/visits");
   const toast = useToast();
   const [open, setOpen] = useState<string | null>(null);
+  const [sp] = useSearchParams();
+  useEffect(() => { const o = sp.get("open"); if (o) setOpen(o); }, [sp]);
   const [f, setF] = useState<any>(EMPTY);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<ApiError | null>(null);
@@ -277,6 +283,8 @@ export function Reviews() {
   const { data, error, reload } = useFetch<any[]>("/requests");
   const toast = useToast();
   const [open, setOpen] = useState<string | null>(null);
+  const [sp] = useSearchParams();
+  useEffect(() => { const o = sp.get("open"); if (o) setOpen(o); }, [sp]);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<ApiError | null>(null);
@@ -319,7 +327,7 @@ export function Reviews() {
           <Button icon={<Undo2 size={16} aria-hidden />} disabled={note.trim().length < 3} loading={busy}
             onClick={() => act(() => api(`/requests/${r.request_id}/send-back`, { body: { note } }), `${r.request_id} sent back`)}>Ask for more</Button>
           <Button variant="success" icon={<Sparkles size={16} aria-hidden />} disabled={!r.kit?.ok} loading={busy}
-            onClick={() => act(() => api(`/requests/${r.request_id}/approve`, { body: {} }), `${r.request_id} approved: project created`)}>Approve kit and create project</Button></>}>
+            onClick={() => act(() => api(`/requests/${r.request_id}/approve`, { body: {} }), `${r.request_id} approved: quotation sent to the client`)}>Approve kit and send the quotation</Button></>}>
         {r && (
           <div className="flex flex-col gap-5">
             {err && <ErrorState error={err} />}
