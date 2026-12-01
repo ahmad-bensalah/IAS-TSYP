@@ -14,10 +14,8 @@ cat <<TXT
   App:      http://localhost:5173
   API docs: http://localhost:8000/docs
 
-  Staff accounts (password gpc2026):
-    E01 Project manager      E02 Warehouse 1 (blue)   E03 Warehouse 2 (orange)
-    E04 Purchasing  E16 Technical engineer  E18 Technical manager
-    E07, E09, E12, E15 drivers   E08, E13 electricians
+  Staff accounts (email and password): data/accounts.csv
+  Example: ahmad.bensalah.pm@gpc.com is a project manager.
 
 TXT
 wait

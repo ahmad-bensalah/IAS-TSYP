@@ -3,9 +3,9 @@ import { api, getToken, setToken } from "./api";
 
 export type Role = "pm" | "wh1" | "wh2" | "purchasing" | "commercial" | "hr" | "crew" | "tech_eng" | "tech_mgr";
 export interface User { employee_id: string; name: string; role: string; app_role: Role; is_driver: boolean;
-  electrician_certified: boolean; gps_consent: boolean }
+  electrician_certified: boolean; gps_consent: boolean; email?: string }
 
-interface Ctx { user: User | null; loading: boolean; login: (id: string, password: string) => Promise<User>; logout: () => void;
+interface Ctx { user: User | null; loading: boolean; login: (email: string, password: string) => Promise<User>; logout: () => void;
   refresh: () => Promise<void> }
 const AuthCtx = createContext<Ctx>(null!);
 
@@ -19,8 +19,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (getToken()) refresh().catch(() => setToken(null)).finally(() => setLoading(false));
   }, []);
-  const login = async (id: string, password: string) => {
-    const r = await api<{ token: string; user: User }>("/auth/login", { body: { employee_id: id, password } });
+  const login = async (email: string, password: string) => {
+    const r = await api<{ token: string; user: User }>("/auth/login", { body: { email, password } });
     setToken(r.token);
     setUser(r.user);
     return r.user;

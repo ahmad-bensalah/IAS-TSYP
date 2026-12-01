@@ -9,6 +9,8 @@ TMP = Path(tempfile.mkdtemp(prefix="gpc-test-"))
 os.environ["DATABASE_URL"] = f"sqlite:///{TMP / 'test.db'}"
 os.environ["PHOTO_DIR"] = str(TMP / "photos")
 os.environ["DEMO_MODE"] = "true"
+os.environ["DEV_PASSWORD"] = "gpc2026"  # tests: one known password, no accounts file
+os.environ["ACCOUNTS_FILE"] = str(TMP / "accounts.csv")
 os.environ["JWT_SECRET"] = "test-secret-0123456789-0123456789-abcdef"
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
@@ -18,6 +20,7 @@ import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlmodel import Session  # noqa: E402
 
+from app import models as m  # noqa: E402
 from app.db import engine, init_db  # noqa: E402
 from app.seed import import_base, reset_db  # noqa: E402
 
@@ -66,6 +69,8 @@ def session():
 
 
 def login(client, emp: str) -> dict:
-    r = client.post("/api/auth/login", json={"employee_id": emp, "password": "gpc2026"})
+    with Session(engine) as s:
+        email = s.get(m.Employee, emp).email
+    r = client.post("/api/auth/login", json={"email": email, "password": "gpc2026"})
     assert r.status_code == 200, r.text
     return {"Authorization": f"Bearer {r.json()['token']}"}

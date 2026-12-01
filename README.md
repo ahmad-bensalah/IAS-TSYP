@@ -20,24 +20,26 @@ database, imports `data/seed/*.csv`, adds the simulated history, and starts:
 - app: <http://localhost:5173>
 - API docs: <http://localhost:8000/docs>
 
-Pick a desk on the sign-in screen and enter the password. Every seeded account starts with the
-password `gpc2026` (stored only as a PBKDF2 hash); change it on a real deployment.
+Sign in with a work email and password. The email shows the role:
+`first.last.<role>@gpc.com`, for example `ahmad.bensalah.pm@gpc.com` is a project manager.
 
-| ID | Role |
+| Ending | Role |
 |---|---|
-| E01 | Project manager (also admin) |
-| E02 | Warehouse 1, blue |
-| E03 | Warehouse 2, orange |
-| E04 | Purchasing |
-| E07–E15 | Crew (drivers E07, E09, E12, E15; electricians E08, E13) |
-| E16, E17 | Technical engineers (site visits) |
-| E18 | Technical manager (kit approval) |
+| `.pm` | Project manager |
+| `.wh1` / `.wh2` | Warehouse 1 (heavy) / Warehouse 2 (small) |
+| `.purchasing` | Purchasing |
+| `.tech` | Technical engineer (site visits) |
+| `.techmgr` | Technical manager (kit approval) |
+| `.crew` | Field crew (phone) |
+
+Every email and its password are in `data/accounts.csv`, written by `make reset` (random passwords,
+kept on later resets, never committed). The database stores only PBKDF2 hashes.
 
 Other commands:
 
 | Command | Does |
 |---|---|
-| `make test` | 35 backend tests: every transition, forbidden transitions, the engines, privacy, login, the full happy path |
+| `make test` | 36 backend tests: every transition, forbidden transitions, the engines, privacy, login, the full happy path |
 | `make e2e` | browser end-to-end tests (Playwright): full project life cycle (15 checks) and the client request flow (6 checks); needs `make demo` running and a fresh database |
 | `make simulate` | the December experiment: 100 seeds, CSV and charts in `simulation/out/` |
 

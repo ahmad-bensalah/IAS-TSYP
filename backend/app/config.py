@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     demo_mode: bool = True
     photo_dir: Path = ROOT / "data" / "photos"
     seed_dir: Path = ROOT / "data" / "seed"
+    accounts_file: Path = ROOT / "data" / "accounts.csv"  # emails + passwords, written at reset, never committed
+    dev_password: str = ""  # tests only: every account gets this password and no file is written
     max_photo_bytes: int = 5 * 1024 * 1024
     # Groq (chatbot checks). Empty = the proxy injects it (cloud session) or rule checks only (offline).
     groq_api_key: str = ""

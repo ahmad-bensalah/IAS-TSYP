@@ -1,4 +1,4 @@
-"""Demo sign-in: pick a seeded user. Rate limited (simple in-memory window)."""
+"""Sign-in with work email and password. Rate limited (simple in-memory window)."""
 import time
 from collections import defaultdict, deque
 
@@ -13,42 +13,39 @@ from ..passwords import verify_password
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 _hits: dict[str, deque] = defaultdict(deque)
-LIMIT, WINDOW = 20, 60  # 20 logins per minute per client IP
+LIMIT, WINDOW = 10, 60  # 10 failed sign-ins per minute per client IP (password guessing)
+
+
+def _ip(request: Request) -> str:
+    return request.client.host if request.client else "?"
 
 
 def rate_limit(request: Request):
-    ip = request.client.host if request.client else "?"
-    q, now = _hits[ip], time.monotonic()
+    q, now = _hits[_ip(request)], time.monotonic()
     while q and now - q[0] > WINDOW:
         q.popleft()
     if len(q) >= LIMIT:
-        raise HTTPException(429, "Too many sign-in attempts. Wait a minute and try again.")
-    q.append(now)
+        raise HTTPException(429, "Too many failed sign-ins. Wait a minute and try again.")
 
 
 class LoginIn(BaseModel):
-    employee_id: str = Field(pattern=r"^E\d{2}$")
+    email: str = Field(min_length=5, max_length=120, pattern=r"^[^@\s]+@[^@\s]+$")
     password: str = Field(min_length=1, max_length=128)
 
 
 def public(e: Employee) -> dict:
-    return {"employee_id": e.employee_id, "name": e.name, "role": e.role, "app_role": e.app_role,
+    return {"employee_id": e.employee_id, "name": e.name, "role": e.role, "app_role": e.app_role, "email": e.email,
             "is_driver": e.is_driver, "electrician_certified": e.electrician_certified,
             "gps_consent": e.gps_consent_at is not None}
 
 
-@router.get("/users")
-def demo_users(s: Session = Depends(get_session)):
-    """Seeded users for the demo picker (simulated people)."""
-    return [public(e) for e in s.exec(select(Employee).where(Employee.status == "active")).all()]
-
-
 @router.post("/login", dependencies=[Depends(rate_limit)])
-def login(body: LoginIn, s: Session = Depends(get_session)):
-    e = s.get(Employee, body.employee_id)
-    # Same message whether the ID or the password is wrong (no account probing).
+def login(body: LoginIn, request: Request, s: Session = Depends(get_session)):
+    e = s.exec(select(Employee).where(Employee.email == body.email.strip().lower())).first()
+    # Same message whether the email or the password is wrong (no account probing).
     if not e or e.status != "active" or not verify_password(body.password, e.password_hash):
-        raise HTTPException(401, "Wrong employee ID or password.")
+        _hits[_ip(request)].append(time.monotonic())
+        raise HTTPException(401, "Wrong email or password.")
     return {"token": create_token(e), "user": public(e)}
 
 

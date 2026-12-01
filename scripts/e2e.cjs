@@ -5,7 +5,11 @@ const { chromium } = require("playwright");
 const zlib = require("zlib");
 
 const BASE = process.env.BASE || "http://localhost:5173";
-const PW = "gpc2026";
+const fs = require("fs");
+const path = require("path");
+// Staff accounts written by the database reset (data/accounts.csv, git-ignored).
+const ACC = Object.fromEntries(fs.readFileSync(path.join(__dirname, "..", "data", "accounts.csv"), "utf8").trim().split(/\r?\n/).slice(1)
+  .map((l) => l.split(",")).map(([id, , , email, password]) => [id, { email, password }]));
 let step = 0;
 const seen = (loc) => loc.waitFor({ timeout: 6000 }).then(() => true).catch(() => false);
 const ok = (cond, what) => { step++; if (!cond) { console.error(`✗ ${step}. ${what}`); process.exit(1); } console.log(`✓ ${step}. ${what}`); };
@@ -28,10 +32,10 @@ function png() {
     if (!r.ok()) throw new Error(`${method} ${url} ${r.status()} ${await r.text()}`);
     return r.json();
   };
-  const tokenFor = async (id) => (await api("POST", "/auth/login", null, { employee_id: id, password: PW })).token;
-  const signIn = async (cardName, password = PW) => {
+  const tokenFor = async (id) => (await api("POST", "/auth/login", null, ACC[id])).token;
+  const signIn = async (id, password = ACC[id].password) => {
     await page.goto(BASE + "/login", { waitUntil: "networkidle" });
-    await page.getByRole("button", { name: cardName }).first().click();
+    await page.locator("#email").fill(ACC[id].email);
     await page.locator("#pw").fill(password);
     await page.getByRole("button", { name: "Sign in" }).click();
   };
@@ -43,10 +47,10 @@ function png() {
   };
 
   // 1. Login
-  await signIn(/Project manager/, "wrong-password");
-  const refused = await page.getByText("Wrong employee ID or password.").waitFor({ timeout: 5000 }).then(() => true).catch(() => false);
+  await signIn("E01", "wrong-password");
+  const refused = await page.getByText("Wrong email or password.").waitFor({ timeout: 5000 }).then(() => true).catch(() => false);
   ok(refused, "wrong password is refused with a clear message");
-  await page.locator("#pw").fill(PW);
+  await page.locator("#pw").fill(ACC.E01.password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL("**/pm");
   ok(await seen(page.getByRole("heading", { name: "Dashboard" })), "manager signs in and lands on the dashboard");

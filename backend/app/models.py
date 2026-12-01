@@ -21,6 +21,7 @@ class Employee(SQLModel, table=True):
     name: str
     role: str
     team: str
+    email: Optional[str] = Field(default=None, index=True, unique=True)  # first.last.<role>@gpc.com
     is_driver: bool = False
     licence: str = ""  # "B" or "B,C"
     electrician_certified: bool = False
