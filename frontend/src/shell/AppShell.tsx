@@ -8,7 +8,7 @@ import { api } from "../lib/api";
 import { Role, useAuth } from "../lib/auth";
 import { ROLE_LABEL } from "../lib/domain";
 import { LangSwitch } from "../lib/i18n";
-import { ago, time } from "../lib/format";
+import { ago } from "../lib/format";
 import { useLive, useLiveRefresh } from "../lib/live";
 import { useFetch } from "../lib/useFetch";
 import { Button, cx, useToast } from "../ui";
@@ -106,7 +106,6 @@ export default function AppShell() {
       </nav>
       <div className="flex-1 min-w-0 flex flex-col">
         <header className="no-print sticky top-0 z-20 h-16 bg-surface shadow-[0_1px_0_var(--line)] flex items-center gap-4 px-4 lg:px-8">
-          {!crew && <p className="hidden lg:block text-sm text-muted whitespace-nowrap">Last updated: <span className="text-ink">{time(new Date().toISOString())}</span></p>}
           {crew && <p className="md:hidden font-semibold">GPCOps Crew</p>}
           <button onClick={() => setPalette(true)}
             className={cx("ml-auto items-center gap-2 h-10 w-full max-w-sm px-3 rounded-lg bg-paper text-muted hover:text-ink cursor-pointer", crew ? "hidden md:flex" : "flex")}>
