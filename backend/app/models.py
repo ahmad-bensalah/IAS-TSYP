@@ -32,6 +32,8 @@ class Employee(SQLModel, table=True):
     app_role: str = "crew"  # pm | wh1 | wh2 | purchasing | commercial | hr | crew
     gps_consent_at: Optional[NaiveDatetime] = None
     password_hash: str = ""  # PBKDF2 (see passwords.py); never returned by the API
+    must_change_password: bool = False  # set when an admin creates the account or resets its password
+    sessions_valid_after: Optional[NaiveDatetime] = None  # tokens issued before this are refused (password change)
     is_simulated: bool = True
 
 

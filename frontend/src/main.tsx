@@ -1,9 +1,11 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AuthProvider, HOME, Role, useAuth } from "./lib/auth";
 import { LiveProvider } from "./lib/live";
+import Account from "./pages/account/Account";
 import Admin from "./pages/admin/Admin";
+import Users from "./pages/admin/Users";
 import Mission from "./pages/crew/Mission";
 import Login from "./pages/Login";
 import ArchivePage from "./pages/pm/Archive";
@@ -27,8 +29,10 @@ import { Empty, ToastProvider } from "./ui";
 
 function Guard({ roles, children }: { roles: Role[]; children: JSX.Element }) {
   const { user, loading } = useAuth();
+  const loc = useLocation();
   if (loading) return <div className="p-8"><div className="skeleton h-8 w-64" /></div>;
   if (!user) return <Navigate to="/login" replace />;
+  if (user.must_change_password && loc.pathname !== "/account") return <Navigate to="/account" replace />;
   if (!roles.includes(user.app_role))
     return (
       <div className="p-8"><Empty art="check" title="Not available for your role."
@@ -65,6 +69,8 @@ function App() {
           <Route path="/pm/dispatch" element={<Guard roles={["pm"]}><Dispatch /></Guard>} />
           <Route path="/pm/map" element={<Guard roles={["pm"]}><LiveMap /></Guard>} />
           <Route path="/pm/archive" element={<Guard roles={["pm"]}><ArchivePage /></Guard>} />
+          <Route path="/account" element={<Account />} />
+          <Route path="/pm/users" element={<Guard roles={["pm"]}><Users /></Guard>} />
           <Route path="/pm/admin" element={<Guard roles={["pm"]}><Admin /></Guard>} />
           <Route path="/warehouse" element={<Guard roles={["wh1", "wh2"]}><PickQueue /></Guard>} />
           <Route path="/warehouse/count" element={<Guard roles={["wh1", "wh2"]}><Count /></Guard>} />

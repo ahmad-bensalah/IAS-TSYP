@@ -216,7 +216,7 @@ def test_login_requires_the_right_password(client, session):
     assert client.post("/api/auth/login", json={"email": "nobody.x.pm@gpc.com", "password": "gpc2026"}).status_code == 401
     assert client.post("/api/auth/login", json={"email": email}).status_code == 422
     r = client.post("/api/auth/login", json={"email": email.upper(), "password": "gpc2026"})
-    assert r.status_code == 200 and "password" not in r.text and r.json()["user"]["app_role"] == "pm"
+    assert r.status_code == 200 and "password_hash" not in r.text and "pbkdf2" not in r.text and r.json()["user"]["app_role"] == "pm"
     stored = session.get(m.Employee, "E01").password_hash
     assert stored.startswith("pbkdf2_sha256$") and "gpc2026" not in stored
     assert client.get("/api/auth/users").status_code in (404, 405)  # no public list of staff

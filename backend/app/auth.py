@@ -44,6 +44,8 @@ def current_user(request: Request, s: Session = Depends(get_session)) -> Employe
     emp = s.get(Employee, data.get("sub"))
     if not emp or emp.status != "active":
         raise HTTPException(401, "User not found or inactive.")
+    if emp.sessions_valid_after and datetime.fromtimestamp(data.get("iat", 0), timezone.utc).replace(tzinfo=None) < emp.sessions_valid_after:
+        raise HTTPException(401, "Your password was changed. Sign in again.")
     return emp
 
 

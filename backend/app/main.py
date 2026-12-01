@@ -10,7 +10,7 @@ from sqlmodel import Session
 
 from .config import settings
 from .db import engine, init_db
-from .routers import admin, auth, crew, dispatch, projects, purchasing, requests, stream, warehouse
+from .routers import admin, auth, crew, dispatch, projects, purchasing, requests, stream, users, warehouse
 from .services import bus
 from .state_machine import TransitionError, check_idle
 
@@ -39,7 +39,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="GPCOps API", version="0.1.0", lifespan=lifespan,
               description="GPCOps: project-card ERP for solar installation operations.")
 app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in settings.cors_origins.split(",")],
-                   allow_methods=["GET", "POST", "PUT", "DELETE"], allow_headers=["Authorization", "Content-Type"])
+                   allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"], allow_headers=["Authorization", "Content-Type"])
 
 
 @app.exception_handler(TransitionError)
@@ -47,7 +47,7 @@ async def transition_error(_: Request, e: TransitionError):
     return JSONResponse({"detail": e.message, "reasons": e.reasons}, status_code=e.status)
 
 
-for r in (auth, projects, dispatch, warehouse, crew, purchasing, admin, stream, requests):
+for r in (auth, projects, dispatch, warehouse, crew, purchasing, admin, stream, requests, users):
     app.include_router(r.router)
 
 

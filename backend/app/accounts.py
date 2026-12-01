@@ -38,6 +38,18 @@ def make_email(name: str, app_role: str) -> str:
     return f"{_slug(first)}.{_slug(''.join(rest[start:]))}.{ROLE_TAG.get(app_role, app_role)}@{DOMAIN}"
 
 
+def unique_email(s: Session, name: str, app_role: str, employee_id: str | None = None) -> str:
+    base, n = make_email(name, app_role), 2
+    email = base
+    while (o := s.exec(select(m.Employee).where(m.Employee.email == email)).first()) and o.employee_id != employee_id:
+        email = base.replace("@", f"{n}@"); n += 1
+    return email
+
+
+def new_password() -> str:
+    return _new_password()
+
+
 def _new_password() -> str:
     """12 characters, letters and digits, easy to type (no 0/O, 1/l)."""
     alphabet = "".join(c for c in string.ascii_letters + string.digits if c not in "0O1lI")

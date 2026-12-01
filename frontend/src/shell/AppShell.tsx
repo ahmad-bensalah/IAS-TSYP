@@ -1,5 +1,5 @@
 import {
-  Archive, Bell, HardHat, Inbox, ShieldCheck, BoxesIcon, ClipboardList, Gauge, LayoutGrid, ListOrdered, LogOut, Map, PackageCheck, Plus,
+  Archive, Bell, HardHat, Users as UsersIcon, Inbox, ShieldCheck, BoxesIcon, ClipboardList, Gauge, LayoutGrid, ListOrdered, LogOut, Map, PackageCheck, Plus,
   Route, Search, Settings2, ShoppingCart, Truck, Warehouse,
 } from "lucide-react";
 import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
@@ -23,6 +23,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: "/pm/dispatch", label: "Dispatch", icon: I(Route) },
     { to: "/pm/map", label: "Live map", icon: I(Map) },
     { to: "/pm/archive", label: "After-sales", icon: I(Archive) },
+    { to: "/pm/users", label: "Users", icon: I(UsersIcon) },
     { to: "/pm/admin", label: "Admin", icon: I(Settings2) },
   ],
   wh1: [{ to: "/warehouse", label: "Pick queue", icon: I(PackageCheck), end: true },
@@ -89,14 +90,14 @@ export default function AppShell() {
           ))}
         </ul>
         <div className="mt-auto px-3 pb-4">
-          <div className="flex items-center gap-3 px-2 py-3 border-b border-line mb-2">
+          <NavLink to="/account" title="My account" className="flex items-center gap-3 px-2 py-3 border-b border-line mb-2 rounded-lg hover:bg-paper">
             <span className="w-10 h-10 shrink-0 rounded-full bg-brand-tint text-brand grid place-items-center font-semibold mx-auto xl:mx-0" aria-hidden>
               {user!.name.split(" ").map((w) => w[0]).slice(0, 2).join("")}</span>
             <div className="hidden xl:block min-w-0 leading-tight">
               <p className="font-medium truncate">{user!.name}</p>
               <p className="text-xs text-muted truncate">{ROLE_LABEL[user!.app_role]}, <span className="mono">{user!.employee_id}</span></p>
             </div>
-          </div>
+          </NavLink>
           <button onClick={() => { logout(); nav("/login"); }} title="Sign out"
             className="w-full flex items-center gap-3 h-11 px-3 rounded-lg text-blocked hover:bg-blocked-bg justify-center xl:justify-start cursor-pointer">
             <LogOut size={18} strokeWidth={1.75} aria-hidden /><span className="hidden xl:inline font-medium">Sign out</span></button>
@@ -117,6 +118,7 @@ export default function AppShell() {
               {connected ? "Live" : "Offline"}
             </span>
             <Notifications />
+            {crew && <Button variant="ghost" className="md:hidden" onClick={() => nav("/account")}>Account</Button>}
             {crew && <Button variant="ghost" className="md:hidden" onClick={() => { logout(); nav("/login"); }} icon={<LogOut size={16} aria-hidden />}>Sign out</Button>}
           </div>
         </header>
