@@ -123,7 +123,7 @@ export default function MapView({ points, lines = [], height = 360, center = [34
   }, [JSON.stringify(points.map((p) => [p.id, p.lat, p.lon, p.selected])), JSON.stringify(lines)]);
 
   return (
-    <div className="relative">
+    <div className="relative isolate z-0">
       <div ref={el} style={{ height }} className="rounded-lg overflow-hidden" aria-label="Map of projects, warehouses and vehicles" role="region" />
       {online === false && <span className="absolute top-2 right-2 z-[500] text-xs bg-surface/95 rounded px-2 py-1 text-muted shadow-card">Offline map: no street tiles</span>}
     </div>

@@ -42,7 +42,7 @@ export default function LiveMap() {
       ]} />
       <section className="panel relative overflow-hidden p-2" aria-label="Map">
         <MapView points={pts.filter((p) => p.kind !== "project" || projects.find((x) => x.project_id === p.id && ["DISPATCH_APPROVED", "LOADED", "ON_SITE", "MERGED"].includes(x.state)))} lines={lines} height="calc(100dvh - 330px)" zoom={10} fit padLeft={370} />
-        <div className="absolute z-[500] top-5 left-16 bottom-5 w-[340px] max-w-[calc(100%-5rem)] flex flex-col gap-3 overflow-auto pointer-events-none">
+        <div className="absolute z-10 top-5 left-16 bottom-5 w-[340px] max-w-[calc(100%-5rem)] flex flex-col gap-3 overflow-auto pointer-events-none">
           {vehicles.length === 0 && data && (
             <div className="pointer-events-auto rounded-xl bg-surface shadow-pop p-4 text-sm text-muted">No vehicle has left the warehouse yet.</div>)}
           {vehicles.map((v, i) => {
