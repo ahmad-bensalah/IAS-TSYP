@@ -57,6 +57,10 @@ DEFAULTS: dict[str, tuple[str, str, str]] = {
     "test_min_insulation_mohm": ("1", "tests", "Minimum DC insulation resistance, MΩ"),
     "test_max_earth_ohm": ("100", "tests", "Maximum earth resistance, Ω (assumption)"),
     "test_max_dc_v": ("1000", "tests", "Maximum DC string voltage (breaker and cable rating), V"),
+    # --- M10 regional grouping
+    "regional_km_from_w1": ("100", "M10", "A project is regional beyond this road distance from W1, km"),
+    "group_radius_km": ("100", "M10", "Regional group: projects within this straight-line distance, km"),
+    "group_min_pct": ("50", "M10", "Minimum validated payment to join a regional group, %"),
     # --- workflow
     "idle_alert_minutes": ("2880", "workflow", "Idle alert after this long in DATE_PROPOSED (48 h)"),
     "idle_alert_minutes_demo": ("1", "workflow", "Idle alert in demo mode"),

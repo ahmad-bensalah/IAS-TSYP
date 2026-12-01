@@ -1,5 +1,5 @@
 import {
-  Archive, Bell, HardHat, Users as UsersIcon, Inbox, ShieldCheck, BoxesIcon, ClipboardList, Gauge, LayoutGrid, ListOrdered, LogOut, Map, PackageCheck, Plus,
+  Archive, Bell, HardHat, MapPinned, Users as UsersIcon, Inbox, ShieldCheck, BoxesIcon, ClipboardList, Gauge, LayoutGrid, ListOrdered, LogOut, Map, PackageCheck, Plus,
   Route, Search, Settings2, ShoppingCart, Truck, Warehouse,
 } from "lucide-react";
 import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
@@ -21,6 +21,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: "/pm", label: "Today", icon: I(LayoutGrid), end: true },
     { to: "/pm/requests", label: "Requests", icon: I(Inbox) },
     { to: "/pm/ranking", label: "Ranking", icon: I(ListOrdered) },
+    { to: "/pm/regions", label: "Regions", icon: I(MapPinned) },
     { to: "/pm/dispatch", label: "Dispatch", icon: I(Route) },
     { to: "/pm/map", label: "Live map", icon: I(Map) },
     { to: "/pm/archive", label: "After-sales", icon: I(Archive) },

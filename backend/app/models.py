@@ -139,6 +139,7 @@ class Project(SQLModel, table=True):
     est_load_weight_kg: float = 0
     install_hours: int = 7
     contract_value_tnd: float = 0
+    ready_notified: bool = False  # PM told once that this project is ready for planning
     state: str = Field(default="NEW", index=True)
     progress_pct: int = 0
     box_color: Optional[str] = None  # unique colour once carts are merged
@@ -429,3 +430,32 @@ class Payment(SQLModel, table=True):
     validated_by: Optional[str] = None
     validated_at: Optional[NaiveDatetime] = None
     note: str = ""
+
+
+class RegionalGroup(SQLModel, table=True):
+    """Projects far from Sfax installed together (M10). Proposed by the engine, approved by the PM."""
+    group_id: str = Field(primary_key=True)  # G001
+    status: str = Field(default="proposed", index=True)  # proposed | approved | rejected
+    created_at: NaiveDatetime = Field(default_factory=utcnow)
+    decided_at: Optional[NaiveDatetime] = None
+    decided_by: Optional[str] = None
+    radius_km: float = 100
+    reasons: str = "[]"
+    note: str = ""
+
+
+class RegionalGroupMember(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    group_id: str = Field(foreign_key="regionalgroup.group_id", index=True)
+    project_id: str = Field(foreign_key="project.project_id", index=True)
+    distance_km: float = 0  # straight line to the group's fully paid project
+
+
+class StockReservation(SQLModel, table=True):
+    """Stock set aside for a project before picking (regional group approval). Never counted twice."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    project_id: str = Field(foreign_key="project.project_id", index=True)
+    sku: str = Field(foreign_key="item.sku")
+    qty: int
+    group_id: Optional[str] = None
+    created_at: NaiveDatetime = Field(default_factory=utcnow)

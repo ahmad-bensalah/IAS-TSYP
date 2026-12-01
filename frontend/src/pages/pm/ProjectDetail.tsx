@@ -1,6 +1,6 @@
 // Project card detail: one primary action from the state machine, kit check, carts, dispatch, photos, timeline.
 import { ArrowLeft, Camera, OctagonX } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError, photoUrl } from "../../lib/api";
 import { STATE_LABEL } from "../../lib/domain";
@@ -69,6 +69,7 @@ export default function ProjectDetail() {
   return (
     <div className="max-w-[1400px]">
       <Link to="/pm" className="inline-flex items-center gap-1 text-sm text-muted hover:text-ink mb-3"><ArrowLeft size={14} aria-hidden />Today</Link>
+      <PlanningStatus pid={p.project_id} state={p.state} />
       <section className="panel p-5 mb-5" aria-label={`Project ${p.project_id}`}>
         <div className="flex flex-wrap items-center gap-5">
           <ProgressRing value={p.progress_pct} size={76} stroke={7} label={`${p.progress_pct}% done`} />
@@ -308,5 +309,30 @@ function Payments({ pid, contract, onChange }: { pid: string; contract: number; 
           <Button loading={busy} disabled={!f.amount} onClick={add}>Record (finance validates)</Button>
         </div>)}
     </Panel>
+  );
+}
+
+/** Why a project waits (M10 and administrative rules): stage, reason, who acts, what unblocks it. */
+function PlanningStatus({ pid, state }: { pid: string; state: string }) {
+  const { data, reload } = useFetch<any>(`/projects/${pid}/planning`);
+  useLiveRefresh(["notification", "project"], reload);
+  useEffect(() => { reload(); }, [state]);
+  if (!data || ["local", "in_flow"].includes(data.key)) return null;
+  const good = ["independent", "grouped"].includes(data.key);
+  return (
+    <section className={`panel p-4 mb-5 border-l-4 ${good ? "border-l-ok" : data.key === "group_proposed" ? "border-l-brand" : "border-l-risk"}`} aria-label="Planning status">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-semibold">{data.label} <span className="font-normal text-muted text-sm">{`· ${data.road_km} km from W1`}</span></p>
+          <p className="text-sm mt-1">{data.reason}</p>
+          {data.nearby?.length > 0 && <p className="text-xs text-muted mt-1">{"Nearby: " + data.nearby.map((n: any) => `${n.project_id} ${n.town} ${n.km} km (${n.paid_pct}%)`).join(" · ")}</p>}
+        </div>
+        <dl className="text-sm grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 shrink-0">
+          <dt className="text-muted">Responsible</dt><dd>{data.responsible}</dd>
+          <dt className="text-muted">To unblock</dt><dd>{data.action}</dd>
+        </dl>
+      </div>
+      {data.group_id && <Link to={`/pm/regions?open=${data.group_id}`} className="text-sm text-brand hover:underline mt-2 inline-block">{`Open group ${data.group_id}`}</Link>}
+    </section>
   );
 }

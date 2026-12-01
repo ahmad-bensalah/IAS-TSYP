@@ -33,8 +33,9 @@ function icon(p: MapPoint): L.DivIcon {
     html: `<div role="img" aria-label="${p.title ?? p.label}" style="width:${size}px;height:${size}px;background:${color};${shape}${ring}display:grid;place-items:center">${inner}</div>` });
 }
 
-export default function MapView({ points, lines = [], height = 360, center = [34.75, 10.75], zoom = 10, fit, onPick, padLeft = 0 }: {
-  points: MapPoint[]; lines?: MapLine[]; height?: number | string; center?: [number, number]; zoom?: number; fit?: boolean;
+export interface MapCircle { lat: number; lon: number; km: number; tone?: "brand" | "ok" | "risk" }
+export default function MapView({ points, lines = [], circles = [], height = 360, center = [34.75, 10.75], zoom = 10, fit, onPick, padLeft = 0 }: {
+  points: MapPoint[]; lines?: MapLine[]; circles?: MapCircle[]; height?: number | string; center?: [number, number]; zoom?: number; fit?: boolean;
   onPick?: (lat: number, lon: number) => void; padLeft?: number;
 }) {
   const fitted = useRef(false);
@@ -86,6 +87,8 @@ export default function MapView({ points, lines = [], height = 360, center = [34
     lineLayer.current?.clearLayers();
     if (!lineLayer.current) lineLayer.current = L.layerGroup().addTo(map.current);
     lines.forEach((ln) => L.polyline([ln.from, ln.to], { color: css("ink"), weight: 1.5, opacity: 0.6, dashArray: ln.dashed ? "4 4" : undefined }).addTo(lineLayer.current!));
+    circles.forEach((c) => L.circle([c.lat, c.lon], { radius: c.km * 1000, color: css(c.tone === "ok" ? "ok" : c.tone === "risk" ? "risk" : "brand"),
+      weight: 1.5, opacity: 0.7, fillOpacity: 0.06, dashArray: "6 6", interactive: false }).addTo(lineLayer.current!));
     const seen = new Set<string>();
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     points.forEach((p) => {
@@ -120,7 +123,7 @@ export default function MapView({ points, lines = [], height = 360, center = [34
       fitted.current = true;  // frame the data once; afterwards the user's own zoom and pan are kept
       map.current.fitBounds(L.latLngBounds(points.map((p) => [p.lat, p.lon])), { paddingTopLeft: [padLeft + 30, 30], paddingBottomRight: [30, 30], maxZoom: 13 });
     }
-  }, [JSON.stringify(points.map((p) => [p.id, p.lat, p.lon, p.selected])), JSON.stringify(lines)]);
+  }, [JSON.stringify(points.map((p) => [p.id, p.lat, p.lon, p.selected])), JSON.stringify(lines), JSON.stringify(circles)]);
 
   return (
     <div className="relative isolate z-0">

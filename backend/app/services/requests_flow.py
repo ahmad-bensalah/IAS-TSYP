@@ -244,6 +244,8 @@ def create_project(s: Session, r: m.InstallRequest, q: dict) -> m.Project:
     r.project_id, r.status = pid, "APPROVED"
     event(s, r, f"Quotation accepted and signed ({fin}). Project {pid} is created; we now prepare your STEG file.")
     notify(s, f"New project {pid} from request {r.request_id}", f"Quotation accepted ({fin}), {kit['kwp']} kWp", to_role="pm", project_id=pid)
+    from . import grouping
+    grouping.evaluate(s)
     return p
 
 

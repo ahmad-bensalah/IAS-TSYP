@@ -48,6 +48,7 @@ class Job:
     kwp: float
     requested: date | None
     island: bool = False  # Kerkennah: ferry
+    group: str | None = None  # approved regional group (M10): members may share a trip beyond R09
 
 
 @dataclass
@@ -128,7 +129,8 @@ def build_trips(jobs: list[Job], c: dict) -> tuple[list[Trip], dict[str, list[st
             km = route_km([near, far])
             detour = km - max(da, db)
             key = f"{a.project_id}+{b.project_id}"
-            if detour > c["join_max_detour_km"]:
+            same_group = a.group is not None and a.group == b.group
+            if detour > c["join_max_detour_km"] and not same_group:
                 notes.setdefault(a.project_id, []).append(
                     f"Not joined with {b.project_id}: detour {detour:.0f} km > {c['join_max_detour_km']:.0f} km (R09).")
                 continue
@@ -136,6 +138,8 @@ def build_trips(jobs: list[Job], c: dict) -> tuple[list[Trip], dict[str, list[st
             hours = km / c["speed_kmh"] + ferry_h + max(a.install_hours, b.install_hours)
             trips.append(Trip([near, far], km, hours, detour))
             notes.setdefault(key, [])
+            if same_group and detour > c["join_max_detour_km"]:
+                notes[key].append(f"Regional group {a.group} approved by the manager: shared trip despite a {detour:.0f} km detour.")
     return trips, notes
 
 

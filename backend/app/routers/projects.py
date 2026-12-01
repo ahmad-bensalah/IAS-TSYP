@@ -126,6 +126,8 @@ def create_project(body: ProjectIn, user: m.Employee = PM, s: Session = Depends(
         for step in ("file_ready", "submitted", "steg_approved"):
             s.add(m.AdminStep(project_id=pid, step=step, user_id=user.employee_id, note="recorded at creation"))
     s.flush()
+    from ..services import grouping
+    grouping.evaluate(s)
     r = compat(s, p)
     if body.launch_date:
         transition(s, p, "propose_date", user, launch_date=body.launch_date)
@@ -226,6 +228,63 @@ def admin_step(pid: str, step: str, body: StepIn, user: m.Employee = Depends(req
     return af.view(s, p)
 
 
+@router.get("/projects/{pid}/planning", dependencies=[PM])
+def planning(pid: str, s: Session = Depends(get_session)):
+    """Planning status: stage, blocking reason, who acts, what unblocks it (M10 for far projects)."""
+    from ..services.grouping import status_of
+    return status_of(s, get_project(s, pid))
+
+
+@router.get("/regions", dependencies=[PM])
+def regions(s: Session = Depends(get_session)):
+    import json
+    from ..engines.m10_grouping import classify
+    from ..services import grouping
+    c = constants.get_all(s)
+    cands = grouping.candidates(s)
+    rows = []
+    for x in cands:
+        if x.road_km <= c["regional_km_from_w1"]:
+            continue
+        p = s.get(m.Project, x.project_id)
+        st = classify(x, cands, c)
+        rows.append({"project_id": x.project_id, "client_name": s.get(m.Client, p.client_id).client_name, "town": x.town, "lat": x.lat, "lon": x.lon,
+                     "paid_pct": x.paid_pct, "road_km": round(x.road_km), "group_id": x.group, **st.__dict__})
+    groups = []
+    for g in s.exec(select(m.RegionalGroup).order_by(m.RegionalGroup.created_at.desc())).all():
+        mem = s.exec(select(m.RegionalGroupMember).where(m.RegionalGroupMember.group_id == g.group_id)).all()
+        groups.append({**g.model_dump(exclude={"note"}), "reasons": json.loads(g.reasons),
+                       "members": [{"project_id": x.project_id, "distance_km": x.distance_km, "town": s.get(m.Project, x.project_id).town,
+                                    "paid_pct": s.get(m.Project, x.project_id).payment_pct,
+                                    "client_name": s.get(m.Client, s.get(m.Project, x.project_id).client_id).client_name,
+                                    "lat": s.get(m.Project, x.project_id).lat, "lon": s.get(m.Project, x.project_id).lon} for x in mem]})
+    return {"radius_km": c["group_radius_km"], "regional_km": c["regional_km_from_w1"], "min_pct": c["group_min_pct"],
+            "projects": sorted(rows, key=lambda r: r["project_id"]), "groups": groups}
+
+
+@router.post("/regions/evaluate")
+def regions_evaluate(user: m.Employee = Depends(require("pm")), s: Session = Depends(get_session)):
+    from ..services import grouping
+    made = grouping.evaluate(s)
+    s.commit()
+    return {"new_groups": made}
+
+
+class DecideIn(BaseModel):
+    approve: bool
+    note: str = Field("", max_length=300)
+
+
+@router.post("/regions/groups/{gid}/decide")
+def regions_decide(gid: str, body: DecideIn, user: m.Employee = Depends(require("pm")), s: Session = Depends(get_session)):
+    from ..services import grouping
+    if not body.approve and len(body.note.strip()) < 3:
+        raise HTTPException(422, "Give a reason to reject the group.")
+    g = grouping.decide(s, gid, user, body.approve, body.note)
+    s.commit()
+    return {"group_id": g.group_id, "status": g.status}
+
+
 @router.get("/ranking", dependencies=[PM])
 def ranking(s: Session = Depends(get_session)):
     projects = s.exec(select(m.Project).where(m.Project.state.in_(("NEW", "DATE_PROPOSED", "ACCEPTED")))).all()
@@ -234,6 +293,12 @@ def ranking(s: Session = Depends(get_session)):
     crew = s.exec(select(m.Employee).where(m.Employee.app_role == "crew")).all()
     un = [(u.employee_id, u.date_from, u.date_to) for u in s.exec(select(m.EmployeeUnavailability)).all()]
     res = rank(projects, lines, stock, crew, un, constants.get_all(s), date.today())
+    from ..services.grouping import planning_block
+    for r in res:  # M10: far projects that are not fully paid wait for payment or a regional group
+        why = None if r.excluded else planning_block(s, s.get(m.Project, r.project_id))
+        if why:
+            r.excluded, r.score = why, 0.0
+    res.sort(key=lambda r: (r.excluded is not None, -r.score))
     clients = {p.project_id: s.get(m.Client, p.client_id) for p in projects}
     by = {p.project_id: p for p in projects}
     return [{**r.__dict__, **card(by[r.project_id], clients[r.project_id])} for r in res]

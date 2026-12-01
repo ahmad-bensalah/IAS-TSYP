@@ -15,6 +15,7 @@ import Dispatch from "./pages/pm/Dispatch";
 import LiveMap from "./pages/pm/LiveMap";
 import ProjectDetail from "./pages/pm/ProjectDetail";
 import Ranking from "./pages/pm/Ranking";
+import Regions from "./pages/pm/Regions";
 import Today from "./pages/pm/Today";
 import Inventory from "./pages/purchasing/Inventory";
 import Orders from "./pages/purchasing/Orders";
@@ -67,6 +68,7 @@ function App() {
           <Route path="/reviews" element={<Guard roles={["tech_mgr"]}><Reviews /></Guard>} />
           <Route path="/pm/new" element={<Navigate to="/pm/requests?new=1" replace />} />
           <Route path="/pm/projects/:pid" element={<Guard roles={["pm"]}><ProjectDetail /></Guard>} />
+          <Route path="/pm/regions" element={<Guard roles={["pm"]}><Regions /></Guard>} />
           <Route path="/pm/ranking" element={<Guard roles={["pm"]}><Ranking /></Guard>} />
           <Route path="/pm/dispatch" element={<Guard roles={["pm"]}><Dispatch /></Guard>} />
           <Route path="/pm/map" element={<Guard roles={["pm"]}><LiveMap /></Guard>} />

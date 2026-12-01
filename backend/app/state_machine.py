@@ -155,6 +155,10 @@ def _accept(s, p, user, kw):
 
 
 def _request_stock(s, p, user, kw):
+    from .services.grouping import planning_block
+    why = planning_block(s, p)
+    if why:
+        raise TransitionError(why, [why])
     if p.steg_status != "approved":
         raise TransitionError("STEG approval is pending. The card cannot go to the warehouses until STEG "
                               "approves (rule R11).", ["R11 STEG approval pending"])

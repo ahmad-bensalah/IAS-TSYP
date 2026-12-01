@@ -64,6 +64,9 @@ def mark(s: Session, p: m.Project, step: str, user: m.Employee, note: str = "") 
     s.add(a)
     if step == "steg_approved":
         p.steg_status = "approved"
+        s.flush()
+        from . import grouping
+        grouping.evaluate(s)
     log(s, p, "admin_file", user.employee_id, dict(STEPS)[step] + (f" ({a.note})" if a.note else ""))
     return a
 

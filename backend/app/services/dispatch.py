@@ -47,8 +47,10 @@ def inputs(s: Session, day: date, project_ids: list[str] | None = None):
     projects = [p for p in s.exec(q).all()
                 if not s.exec(select(m.Dispatch).where(m.Dispatch.project_id == p.project_id,
                                                        m.Dispatch.status == "approved")).first()]
+    from .grouping import membership
+    grp = {pid: g for pid, (g, st) in membership(s).items() if st == "approved"}
     jobs = [Job(p.project_id, p.lat, p.lon, p.est_load_weight_kg, p.install_hours, p.kwp, p.requested_date,
-                island=p.town == "Kerkennah") for p in projects]
+                island=p.town == "Kerkennah", group=grp.get(p.project_id)) for p in projects]
     b_veh, b_ppl = booked_on(s, day)
     v_off = _off(s.exec(select(m.VehicleUnavailability)).all(), "vehicle_id", day)
     vehicles = [Veh(v.vehicle_id, v.model, v.type, v.max_persons, v.max_payload_kg, v.fuel_l_per_100km)
