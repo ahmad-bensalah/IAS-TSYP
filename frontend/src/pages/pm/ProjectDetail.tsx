@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError, photoUrl } from "../../lib/api";
 import { STATE_LABEL } from "../../lib/domain";
-import { day, dayTime, dayYear, isoDay, num, tnd } from "../../lib/format";
+import { day, dayTime, dayYear, isoDay, num, payMethod, tnd } from "../../lib/format";
 import { useLiveRefresh } from "../../lib/live";
 import { useFetch } from "../../lib/useFetch";
 import { ProgressRing } from "../../ui/dash";
@@ -299,7 +299,7 @@ function Payments({ pid, contract, onChange }: { pid: string; contract: number; 
       </div>
       <ul className="flex flex-col divide-y divide-line">{rows.map((x) => (
         <li key={x.id} className="py-2 flex items-center justify-between gap-2 text-sm">
-          <span className="min-w-0"><span className="font-medium">{PAY_KIND[x.kind] ?? x.kind}</span> <span className="text-muted">· {x.method}{x.reference && ` · ${x.reference}`}</span>
+          <span className="min-w-0"><span className="font-medium">{PAY_KIND[x.kind] ?? x.kind}</span> <span className="text-muted">· {payMethod(x.method)}{x.reference && ` · ${x.reference}`}</span>
             <span className="block text-xs text-muted">{dayTime(x.received_at)}</span></span>
           <span className="flex items-center gap-2 shrink-0"><span className="tabular-nums">{tnd(x.amount_tnd)}</span>
             <Chip kind={x.status === "validated" ? "ok" : x.status === "rejected" ? "blocked" : "risk"}>{x.status === "validated" ? "Validated" : x.status === "rejected" ? "Rejected" : "To validate"}</Chip></span>
@@ -312,7 +312,7 @@ function Payments({ pid, contract, onChange }: { pid: string; contract: number; 
           <div className="grid grid-cols-3 gap-2">
             <Input aria-label="Amount (TND)" placeholder="Amount (TND)" inputMode="decimal" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} />
             <select aria-label="Method" className="h-10 rounded-lg border border-line-strong bg-surface px-2" value={f.method} onChange={(e) => setF({ ...f, method: e.target.value })}>
-              {["transfer", "cheque", "cash", "card"].map((m) => <option key={m} value={m}>{m}</option>)}</select>
+              {["transfer", "cheque", "cash", "card"].map((m) => <option key={m} value={m}>{payMethod(m)}</option>)}</select>
             <Input aria-label="Reference" placeholder="Reference" value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} />
           </div>
           <Button loading={busy} disabled={!f.amount} onClick={add}>Record (finance validates)</Button>

@@ -25,6 +25,7 @@ DEFAULTS: dict[str, tuple[str, str, str]] = {
     "speed_kmh": ("60", "M3", "Average road speed"),
     "departure_hour": ("8", "M3", "Departure time from warehouse"),
     "workday_hours": ("10", "M3", "Max trip length including install, hours"),
+    "overnight_tnd_person": ("90", "M3", "Overnight stay on a regional two-day trip, TND per person (assumption)"),
     "join_max_detour_km": ("30", "M3", "Join two projects if the extra km is at most this (R09)"),
     "reject_cost_per_kwp": ("400", "M3", "Defer a trip whose cost per kWp exceeds this (assumption)"),
     "driver_rest_hours": ("24", "M3", "Rest between two trips for a driver (R07)"),

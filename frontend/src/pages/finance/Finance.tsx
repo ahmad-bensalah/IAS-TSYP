@@ -3,7 +3,7 @@ import { Banknote, CheckCircle2, Clock, Wallet } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../../lib/api";
-import { dayTime, tnd } from "../../lib/format";
+import { dayTime, payMethod, tnd } from "../../lib/format";
 import { useLiveRefresh } from "../../lib/live";
 import { useFetch } from "../../lib/useFetch";
 import { Button, Chip, Drawer, ErrorState, Field, Input, PageHeader, Table, Tabs, useToast } from "../../ui";
@@ -38,7 +38,7 @@ export default function Finance() {
     { key: "date", label: "Received", sort: (r: any) => r.received_at, render: (r: any) => dayTime(r.received_at) },
     { key: "project", label: "Project", sort: (r: any) => r.project_id, render: (r: any) => <span><span className="mono">{r.project_id}</span> <span className="text-muted">{r.client_name}</span></span> },
     { key: "kind", label: "Type", render: (r: any) => KIND[r.kind] ?? r.kind },
-    { key: "method", label: "Method", render: (r: any) => <span>{r.method}{r.reference && <span className="text-muted"> · {r.reference}</span>}</span> },
+    { key: "method", label: "Method", render: (r: any) => <span>{payMethod(r.method)}{r.reference && <span className="text-muted"> · {r.reference}</span>}</span> },
     { key: "amount", label: "Amount", align: "right" as const, sort: (r: any) => r.amount_tnd, render: (r: any) => <span className="tabular-nums">{tnd(r.amount_tnd)}</span> },
     { key: "status", label: "Status", render: (r: any) => <Chip kind={r.status === "validated" ? "ok" : r.status === "rejected" ? "blocked" : "risk"}>{r.status === "validated" ? "Validated" : r.status === "rejected" ? "Rejected" : "To validate"}</Chip> },
   ];
@@ -75,7 +75,7 @@ export default function Finance() {
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
             <dt className="text-muted">Project</dt><dd><span className="mono">{x.project_id}</span> · {x.client_name}, {x.town}</dd>
             <dt className="text-muted">Type</dt><dd>{KIND[x.kind] ?? x.kind}</dd>
-            <dt className="text-muted">Method</dt><dd>{x.method}</dd>
+            <dt className="text-muted">Method</dt><dd>{payMethod(x.method)}</dd>
             <dt className="text-muted">Reference</dt><dd>{x.reference || "—"}</dd>
             <dt className="text-muted">Received</dt><dd>{dayTime(x.received_at)}</dd>
             <dt className="text-muted">Recorded by</dt><dd className="mono">{x.recorded_by}</dd>

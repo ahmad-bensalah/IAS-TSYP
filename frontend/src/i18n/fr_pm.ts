@@ -44,8 +44,11 @@ export const PM: Record<string, string> = {
   "Joined {1} and {2}: detour {3} km <= {4} km (R09). Two sub-crews install in parallel; the electrician connects both sites.":
     "{1} et {2} regroupés : détour {3} km <= {4} km (R09). Deux sous-équipes installent en parallèle ; l'électricien raccorde les deux sites.",
   "Not joined with {1}: detour {2} km > {3} km (R09).": "Non regroupé avec {1} : détour {2} km > {3} km (R09).",
-  "Trip takes {1} h (travel {2} km + install), more than a {3} h workday. Needs an overnight stay or a joined trip later.":
-    "La tournée dure {1} h (trajet {2} km + installation), plus qu'une journée de {3} h. Nuitée ou tournée groupée plus tard nécessaire.",
+  "Trip takes {1} h (travel {2} km + install), more than {3} h of work. Needs a joined trip later.":
+    "La tournée dure {1} h (trajet {2} km + installation), plus de {3} h de travail. Tournée groupée plus tard nécessaire.",
+  "Regional trip of {1} h: two workdays with one overnight stay near the site ({2} TND per person, assumption).":
+    "Tournée régionale de {1} h : deux jours de travail avec une nuitée près du site ({2} TND par personne, hypothèse).",
+  "Overnight stay on a regional two-day trip, TND per person (assumption)": "Nuitée lors d'une tournée régionale de deux jours, TND par personne (hypothèse)",
   "Wasteful: {1} TND per kWp > {2} limit ({3} km round trip for {4} kWp). Join with a future nearby project or override.":
     "Peu rentable : {1} TND par kWc > limite {2} ({3} km aller-retour pour {4} kWc). Regrouper avec un futur projet proche ou forcer.",
   "Kerkennah ferry: {1} min and {2} TND added (assumption).": "Bac de Kerkennah : {1} min et {2} TND ajoutés (hypothèse).",

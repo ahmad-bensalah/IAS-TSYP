@@ -50,6 +50,7 @@ export default function MapView({ points, lines = [], circles = [], height = 360
 
   useEffect(() => {
     const m = L.map(el.current!, { zoomControl: true, attributionControl: true, scrollWheelZoom: false }).setView(center, zoom);
+    (el.current as any).__map = m; // lets browser tests place a pin at given coordinates
     m.attributionControl.setPrefix(false);
     // Offline grid first; real OSM streets on top when online. If no tile arrives within 5 s, the
     // street layer is removed and the grid stays (offline at the jury).

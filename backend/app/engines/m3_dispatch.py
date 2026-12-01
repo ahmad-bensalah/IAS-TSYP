@@ -9,7 +9,8 @@ Hard rules
   payload >= kit weight, seats >= crew size (R06); licence C for the truck; one driver per trip;
   >= 1 electrician per (sub-)crew (R08); unavailable people / vehicles excluded; a driver rests
   driver_rest_hours between the return of one trip and the departure of the next (R07);
-  trip length (travel + ferry + install) <= workday_hours.
+  trip length (travel + ferry + install) <= workday_hours; a regional trip (project more than regional_km_from_w1 road km
+  from W1) may last two workdays with one overnight stay, paid per person (overnight_tnd_person).
 Wasteful trips: if cost per kWp > reject_cost_per_kwp the trip is not proposed (project deferred
   with the reason), unless the manager forces it.
 Cost = km x fuel l/km x fuel price + crew size x hours x labour rate + days late x penalty + ferry.
@@ -143,12 +144,30 @@ def build_trips(jobs: list[Job], c: dict) -> tuple[list[Trip], dict[str, list[st
     return trips, notes
 
 
+def regional(t: Trip, c: dict) -> bool:
+    """One far project, or the projects of one approved regional group: may take two days."""
+    one_place = len(t.jobs) == 1 or (t.jobs[0].group is not None and all(j.group == t.jobs[0].group for j in t.jobs))
+    return one_place and t.km / 2 > c.get("regional_km_from_w1", 100)
+
+
+def overnight(t: Trip, c: dict) -> bool:
+    """A regional trip longer than one workday: two days with one night near the site."""
+    return t.hours > c["workday_hours"] and regional(t, c)
+
+
+def max_hours(t: Trip, c: dict) -> float:
+    return c["workday_hours"] * (2 if regional(t, c) else 1)
+
+
 def trip_cost(t: Trip, v: Veh, crew_size: int, c: dict, day: date) -> dict[str, float]:
     fuel = t.km * v.fuel_l_100 / 100 * c["fuel_price_tnd_l"]
     labor = crew_size * t.hours * c["labor_rate_tnd_h"]
     late = sum(max(0, (day - j.requested).days) for j in t.jobs if j.requested) * c["late_penalty_tnd_day"]
     ferry = c["ferry_cost_tnd"] if t.jobs[0].island else 0
-    return {"fuel": round(fuel, 1), "labor": round(labor, 1), "late": round(late, 1), "ferry": round(ferry, 1)}
+    parts = {"fuel": round(fuel, 1), "labor": round(labor, 1), "late": round(late, 1), "ferry": round(ferry, 1)}
+    if overnight(t, c):
+        parts["overnight"] = round(crew_size * c.get("overnight_tnd_person", 90), 1)
+    return parts
 
 
 def plan_day(day: date, jobs: list[Job], vehicles: list[Veh], people: list[Person], c: dict,
@@ -168,11 +187,11 @@ def plan_day(day: date, jobs: list[Job], vehicles: list[Veh], people: list[Perso
             need_seats = 4 if pair else 2
             if v.payload < weight or v.seats < need_seats or size < need_seats:
                 continue
-            if t.hours > c["workday_hours"]:
+            if t.hours > max_hours(t, c):
                 continue
             parts = trip_cost(t, v, size, c, day)
             kwp = sum(j.kwp for j in t.jobs)
-            per_kwp = (parts["fuel"] + parts["labor"] + parts["ferry"]) / kwp
+            per_kwp = (parts["fuel"] + parts["labor"] + parts["ferry"] + parts.get("overnight", 0)) / kwp
             if per_kwp > c["reject_cost_per_kwp"] and not any(j.project_id in force for j in t.jobs):
                 continue
             options.append((ti, v, size, 1, parts))  # R08: at least one electrician per trip
@@ -183,15 +202,15 @@ def plan_day(day: date, jobs: list[Job], vehicles: list[Veh], people: list[Perso
         if any(trips[o[0]].jobs == [j] or j in trips[o[0]].jobs for o in options):
             continue
         why = []
-        if single.hours > c["workday_hours"]:
-            why.append(f"Trip takes {single.hours:.1f} h (travel {single.km:.0f} km + install), more than a "
-                       f"{c['workday_hours']:.0f} h workday. Needs an overnight stay or a joined trip later.")
+        if single.hours > max_hours(single, c):
+            why.append(f"Trip takes {single.hours:.1f} h (travel {single.km:.0f} km + install), more than "
+                       f"{max_hours(single, c):.0f} h of work. Needs a joined trip later.")
         if not any(v.payload >= j.weight_kg for v in vehicles):
             why.append(f"No free vehicle carries {j.weight_kg:.0f} kg.")
         v0 = min(vehicles, key=lambda v: v.fuel_l_100, default=None)
-        if v0 and single.hours <= c["workday_hours"]:
+        if v0 and single.hours <= max_hours(single, c):
             parts = trip_cost(single, v0, 2, c, day)
-            per = (parts["fuel"] + parts["labor"] + parts["ferry"]) / j.kwp
+            per = (parts["fuel"] + parts["labor"] + parts["ferry"] + parts.get("overnight", 0)) / j.kwp
             if per > c["reject_cost_per_kwp"]:
                 why.append(f"Wasteful: {per:.0f} TND per kWp > {c['reject_cost_per_kwp']:.0f} limit "
                            f"({single.km:.0f} km round trip for {j.kwp} kWp). Join with a future nearby project "
@@ -257,13 +276,16 @@ def plan_day(day: date, jobs: list[Job], vehicles: list[Veh], people: list[Perso
             if t.jobs[0].island:
                 reasons.append(f"Kerkennah ferry: {2 * c['ferry_minutes']:.0f} min and {c['ferry_cost_tnd']:.0f} TND "
                                "added (assumption).")
+            if overnight(t, c):
+                reasons.append(f"Regional trip of {t.hours:.1f} h: two workdays with one overnight stay near the site "
+                               f"({c.get('overnight_tnd_person', 90):.0f} TND per person, assumption).")
             if any(j.project_id in force for j in t.jobs):
                 reasons.append("Manager override: proposed despite the cost rule.")
             out.append(Assignment(
                 trip_key="+".join(j.project_id for j in t.jobs), project_ids=[j.project_id for j in t.jobs],
                 vehicle_id=v.vehicle_id, crew=[p.employee_id for p in crew], driver=drv.employee_id,
                 km=round(t.km, 1), hours=round(t.hours, 2), cost=round(sum(parts.values()), 1), cost_parts=parts,
-                departure=dep, returns=dep + timedelta(hours=t.hours), reasons=reasons))
+                departure=dep, returns=dep + timedelta(hours=t.hours + (14 if overnight(t, c) else 0)), reasons=reasons))
         served_ids = {pid for asg in out for pid in asg.project_ids}
         for j in jobs:
             if j.project_id not in served_ids and j.project_id not in deferred:

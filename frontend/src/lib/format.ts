@@ -48,3 +48,7 @@ export function ago(v?: string | Date | null) {
   return f ? `il y a ${Math.floor(s / 86400)} j` : `${Math.floor(s / 86400)} d ago`;
 }
 export const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+const PAY_METHOD: Record<string, string> = { transfer: "Bank transfer", cheque: "Cheque", cash: "Cash", card: "Card", bank_loan: "Bank loan", prosol: "PROSOL (ANME)" };
+/** Payment method as people say it. */
+export const payMethod = (m: string) => PAY_METHOD[m] ?? m;

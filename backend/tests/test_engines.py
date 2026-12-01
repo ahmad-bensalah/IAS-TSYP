@@ -97,10 +97,10 @@ def test_m3_joins_two_nearby_projects():
 
 
 def test_m3_defers_far_wasteful_project_with_reason():
-    jobs = [job("A18", 37.24866, 9.88177), job("A09", 34.76227, 10.73947)]  # Bizerte vs Sfax
+    jobs = [job("A18", 37.24866, 9.88177, kwp=1.5), job("A09", 34.76227, 10.73947)]  # small kit in Bizerte vs Sfax
     plan = plan_day(DAY, jobs, VEH, people(), C)
     assert "A18" in plan.deferred
-    assert "workday" in " ".join(plan.deferred["A18"]) or "Wasteful" in " ".join(plan.deferred["A18"])
+    assert "of work" in " ".join(plan.deferred["A18"]) or "Wasteful" in " ".join(plan.deferred["A18"])
     assert any("A09" in a.project_ids for a in plan.assignments)
 
 
@@ -167,3 +167,13 @@ def test_m5_supplier_ranking_penalises_late_deliveries():
                                                                      received_on=d + timedelta(days=4))]
     r = supplier_ranking(sups, orders)
     assert r[0].supplier_id == "S1" and r[1].late == 1
+
+
+def test_m3_regional_project_gets_a_two_day_trip_with_overnight_stay():
+    # Sayada: ~134 km by road from W1, 7 h install -> more than one workday, allowed as a two-day regional trip
+    plan = plan_day(DAY, [job("A90001", 35.6693, 10.8925, kwp=6.3)], VEH, people(), C)
+    assert len(plan.assignments) == 1
+    a = plan.assignments[0]
+    assert a.hours > C["workday_hours"] and a.cost_parts["overnight"] > 0
+    assert any("overnight stay" in r for r in a.reasons)
+    assert a.returns - a.departure > timedelta(hours=24 - 1)  # back the next day

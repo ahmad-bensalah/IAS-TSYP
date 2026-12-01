@@ -124,7 +124,7 @@ function Chat({ code, chat, onUpdate }: { code: string; chat: any[]; onUpdate: (
       <div className="flex-1 overflow-auto px-4 py-4 flex flex-col gap-2.5" aria-live="polite">
         {chat.map((c) => (
           <div key={c.id} className={cx("max-w-[85%] rounded-2xl px-4 py-2.5 text-sm", c.sender === "bot" ? "bg-paper self-start rounded-bl-md" : "bg-brand text-white self-end rounded-br-md")}>
-            {c.file ? <img src={`/api/public/requests/${code}/files/${c.file}`} alt="Photo sent" loading="lazy"
+            {c.file ? <img src={`/api/public/requests/${code}/files/${c.file}`} alt="Photo sent" onLoad={() => end.current?.scrollIntoView({ block: "nearest" })}
                 className="block max-h-56 max-w-full rounded-xl bg-white" />
               : c.sender === "bot" ? <Linked text={c.text} /> : <span data-i18n="off">{c.text}</span>}</div>))}
         {busy && <div className="bg-paper self-start rounded-2xl px-4 py-2.5 text-sm text-muted">Checking…</div>}
