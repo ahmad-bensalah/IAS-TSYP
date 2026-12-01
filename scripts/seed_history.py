@@ -598,6 +598,52 @@ def admin_history(s: Session):
                 s.add(m.AdminStep(project_id=p.project_id, step=step, user_id="E01", done_at=t0 + timedelta(seconds=gap * (i + 1) / 4)))
 
 
+def hr_history(s: Session):
+    """Punctuality records of the last weeks (sample data) with a few clear profiles, then the rules' awards.
+    Hichem: 5 on time in a row just now (bonus to review); Oussema: 12 in a row; Skander: late 4 times this month."""
+    from app.services import hr
+    r = random.Random(1414)
+    kinds = {"crew": ["departure", "before_photo"], "tech_eng": ["site_visit"], "wh1": ["cart_pick"], "wh2": ["cart_pick"]}
+    late_p = {"E07": .05, "E08": .08, "E09": .35, "E10": .1, "E11": .15, "E12": .05, "E13": .06, "E14": .2, "E15": .1,
+              "E16": .05, "E17": .18, "E02": .07, "E03": .12}
+    tail = {"E07": [False] + [True] * 5, "E12": [False] + [True] * 12, "E16": [True] * 7,
+            "E09": [False, True, False, True, False, False, True]}
+    for e in hr.people(s):
+        ks = kinds.get(e.app_role)
+        if not ks or e.employee_id not in late_p:
+            continue
+        days = [NOW.date() - timedelta(days=d) for d in range(75, 0, -1) if (NOW.date() - timedelta(days=d)).weekday() < 5]
+        days = [d for d in days if r.random() < .45]
+        pattern = [r.random() >= late_p[e.employee_id] for _ in days]
+        t = tail.get(e.employee_id, [])
+        if t:
+            days = days[: len(days) - len(t)] + [NOW.date() - timedelta(days=d) for d in range(len(t) * 2, 0, -2)]
+            pattern = pattern[: len(pattern) - len(t)] + t
+        for d, ok in zip(days, pattern):
+            kind = r.choice(ks)
+            base = {"departure": 8, "before_photo": 10.5, "site_visit": 9 + r.choice([0, 2, 4]), "cart_pick": 8.5}[kind]
+            planned = at(d, base)
+            margin = {"departure": 10, "before_photo": 30, "site_visit": 120, "cart_pick": 240}[kind]
+            delay = (r.uniform(margin + 8, margin + 70) if not ok else r.uniform(-10, margin * .6))
+            ref = f"A{r.randint(1, 130):05d}" if kind != "site_visit" else f"R{r.randint(1, 9):04d}"
+            rec = hr.record(s, e.employee_id, kind, ref, planned, planned + timedelta(minutes=delay), margin_min=margin, evaluate_now=False)
+            rec.is_simulated = True
+    s.flush()
+    hr.ensure_rules(s)
+    for rule in s.exec(select(m.HrRule)).all():
+        rule.created_at = NOW - timedelta(days=80)
+    hr.evaluate(s, notify_hr=False)
+    for a in s.exec(select(m.HrAward)).all():
+        a.created_at = NOW - timedelta(hours=2)
+        old = "rec" in a.key and s.get(m.TimeRecord, int(a.key.split("rec")[1].split(":")[0])).actual_at < NOW - timedelta(days=6)
+        prev = f"{(NOW.replace(day=1) - timedelta(days=1)):%Y-%m}"
+        if a.kind == "warning" and a.key.split(":")[1] < prev:
+            old = True
+        if old or (a.kind == "bonus" and "rec" not in a.key):
+            a.status, a.decided_by, a.decided_at = "approved", "E06", NOW - timedelta(days=r.randint(1, 5))
+    s.flush()
+
+
 def run(s: Session):
     extend_catalogue_and_staff(s)
     b = Builder(s)
@@ -616,6 +662,7 @@ def run(s: Session):
     scenario_start(s)
     admin_history(s)
     payment_history(s)
+    hr_history(s)
     s.commit()
     from app.accounts import assign
     accounts = assign(s)

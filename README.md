@@ -31,6 +31,7 @@ Sign in with a work email and password. The email shows the role:
 | `.tech` | Technical engineer (site visits) |
 | `.techmgr` | Technical manager (kit approval) |
 | `.finance` | Finance (validates payments) |
+| `.hr` | Human resources (punctuality, bonus rules) |
 | `.admin` | Administrator (users, settings) |
 | `.crew` | Field crew (phone) |
 
@@ -41,7 +42,7 @@ Other commands:
 
 | Command | Does |
 |---|---|
-| `make test` | 47 backend tests: every transition, forbidden transitions, the engines, privacy, login, the full happy path |
+| `make test` | 53 backend tests: every transition, forbidden transitions, the engines, privacy, login, the full happy path |
 | `make e2e` | browser end-to-end tests (Playwright): project life cycle (21 checks), client requests (8), users (8), languages (11), live notifications (7); needs `make demo` running and a fresh database |
 | `make simulate` | the December experiment: 100 seeds, CSV and charts in `simulation/out/` |
 
@@ -60,6 +61,15 @@ PROSOL Elec) → client signs online → project → **STEG / ANME file** (submi
 it) → warehouses, dispatch, gate → crew on site (departure and arrival times, before photo within 30 min of
 arrival, after photo, **electrical tests**) → **STEG reception and meter** → final check → after-sales.
 Notifications are live and open the item they are about. Quotation prices are editable constants (admin page).
+
+## People (HR)
+
+The app times every field commitment itself: departure from the warehouse (planned departure), before photo
+(within 30 min of arrival), site visit (survey sent after the planned visit), cart preparation. No manual entry.
+Engine M11 gives each employee a score (share on time, minus a penalty for the average delay) and applies the
+HR rules: N on time in a row, punctual month (X% or more), N late in a month (warning). Rules are added on the
+People page; each award is proposed to HR, and an approved bonus is sent to finance for the payroll. Employees
+see their own score and run on their screen. Margins and score settings are on the Settings page.
 
 ## Client portal
 

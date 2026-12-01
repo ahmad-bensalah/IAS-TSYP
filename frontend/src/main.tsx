@@ -8,6 +8,7 @@ import Account from "./pages/account/Account";
 import Admin from "./pages/admin/Admin";
 import Users from "./pages/admin/Users";
 import Finance from "./pages/finance/Finance";
+import People from "./pages/hr/People";
 import Mission from "./pages/crew/Mission";
 import Login from "./pages/Login";
 import DeliveryNote from "./pages/DeliveryNote";
@@ -77,6 +78,7 @@ function App() {
           <Route path="/pm/archive" element={<Guard roles={["pm"]}><ArchivePage /></Guard>} />
           <Route path="/account" element={<Account />} />
           <Route path="/finance" element={<Guard roles={["finance"]}><Finance /></Guard>} />
+          <Route path="/hr" element={<Guard roles={["hr", "admin"]}><People /></Guard>} />
           <Route path="/admin/users" element={<Guard roles={["admin"]}><Users /></Guard>} />
           <Route path="/admin/settings" element={<Guard roles={["admin"]}><Admin /></Guard>} />
           <Route path="/warehouse" element={<Guard roles={["wh1", "wh2"]}><PickQueue /></Guard>} />

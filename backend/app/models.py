@@ -490,3 +490,47 @@ class ProjectMessage(SQLModel, table=True):
     ts: NaiveDatetime = Field(default_factory=utcnow)
     read_by_staff: bool = False
     read_by_client: bool = False
+
+
+# ---------------------------------------------------------------- HR: punctuality, rules, bonuses
+class TimeRecord(SQLModel, table=True):
+    """One timed commitment of an employee: planned time vs the time the app recorded (departure, photo, visit, cart)."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    employee_id: str = Field(foreign_key="employee.employee_id", index=True)
+    kind: str  # departure | before_photo | site_visit | cart_pick
+    ref: str = ""  # project, request or cart it belongs to
+    planned_at: NaiveDatetime
+    actual_at: NaiveDatetime
+    late_min: float = 0  # minutes after the planned time plus the allowed margin; <= 0 means on time
+    on_time: bool = True
+    is_simulated: bool = False
+
+
+class HrRule(SQLModel, table=True):
+    """Bonus or warning rule, editable by HR. kind: streak (N on time in a row), rate (month >= X% on time, at least N
+    records), late_count (N late or more in a month: warning)."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str
+    kind: str
+    count: int = 5
+    threshold_pct: float = 0
+    amount_tnd: float = 0
+    scope: str = "all"  # all | crew | tech_eng | warehouse
+    active: bool = True
+    created_by: str = ""
+    created_at: NaiveDatetime = Field(default_factory=utcnow)
+
+
+class HrAward(SQLModel, table=True):
+    """A bonus (prime) or warning produced by a rule; HR approves it, finance pays approved bonuses with the payroll."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    employee_id: str = Field(foreign_key="employee.employee_id", index=True)
+    rule_id: int = Field(foreign_key="hrrule.id", index=True)
+    key: str = Field(index=True, unique=True)  # never the same award twice
+    kind: str = "bonus"  # bonus | warning
+    amount_tnd: float = 0
+    reason: str = ""
+    status: str = "proposed"  # proposed | approved | rejected
+    decided_by: Optional[str] = None
+    decided_at: Optional[NaiveDatetime] = None
+    created_at: NaiveDatetime = Field(default_factory=utcnow)

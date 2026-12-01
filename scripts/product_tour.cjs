@@ -13,7 +13,7 @@ const ASSETS = path.join(__dirname, "scenario-assets");
 const ACC = Object.fromEntries(fs.readFileSync(path.join(__dirname, "..", "data", "accounts.csv"), "utf8").trim().split(/\r?\n/).slice(1)
   .map((l) => l.split(",")).map(([id, , , email, password]) => [id, { email, password }]));
 const file = (n) => path.join(ASSETS, n);
-const PM = "E01", TECHMGR = "E18", FIN = "E21", W1 = "E02", W2 = "E03", ADMIN = "E20", BUYER = "E04", ENG = "E16";
+const HRID = "E06", DRIVER = "E07", PM = "E01", TECHMGR = "E18", FIN = "E21", W1 = "E02", W2 = "E03", ADMIN = "E20", BUYER = "E04", ENG = "E16";
 const CLIENT = { name: "Sami Gharbi", phone: "+216 22 456 789", address: "Sayada, Monastir", lat: 35.6693, lon: 10.8925 };
 
 (async () => {
@@ -73,7 +73,10 @@ const CLIENT = { name: "Sami Gharbi", phone: "+216 22 456 789", address: "Sayada
     await click(page.getByRole("button", { name: "Sign in" }), 1800);
     await settle();
   };
+  let started = !process.env.START;
   const stage = async (name, fn) => {
+    if (!started && name === process.env.START) started = true;
+    if (!started) return;
     console.log("stage", name);
     try { await fn(); } catch (e) { await page.screenshot({ path: path.join(OUT, "zz-error.png") }); throw e; }
     await snap(name);
@@ -460,6 +463,59 @@ const CLIENT = { name: "Sami Gharbi", phone: "+216 22 456 789", address: "Sayada
     await click(page.getByRole("button", { name: "FR", exact: true }), 3500);
     await click(page.getByRole("button", { name: "EN", exact: true }), 1500);
     await say("GPCOps: from the first request to the warranty, one project card", 4000);
+  });
+
+  // ================================================================== 15. HR: punctuality, rules and bonuses
+  await stage("hr", async () => {
+    cap = ""; await go("/login");
+    await say("New: the HR workspace. Punctuality is measured by the app itself, bonuses follow rules", 4000);
+    await signIn(HRID, "Imen Kammoun, human resources");
+    await say("Every commitment is timed by the app: departure, before photo on site, site visit, cart preparation", 4500);
+    await say("Each employee gets a score: the share on time, minus a penalty for the average delay", 4000);
+    for (const t of ["Drivers and installers", "Technical engineers", "Warehouses", "Everyone"]) {
+      await say(t === "Everyone" ? "One ranking for every team" : `Filter: ${t.toLowerCase()}`, 300);
+      await click(page.getByRole("button", { name: t, exact: true }), 1800);
+    }
+    await click(page.getByText("Hichem Karray").first(), 1500);
+    await say("Hichem, driver: late 3 times in November, now 5 on time in a row", 4000);
+    const dr = page.getByRole("dialog");
+    await dr.evaluate((d) => { const sc = [...d.querySelectorAll("*")].find((e) => e.scrollHeight > e.clientHeight + 50 && getComputedStyle(e).overflowY !== "visible"); if (sc) sc.scrollBy({ top: 420, behavior: "smooth" }); }).catch(() => {});
+    await say("Every commitment with its planned time, the real time and the delay", 4000);
+    await page.keyboard.press("Escape"); await wait(800);
+    await click(page.getByRole("tab", { name: /Bonuses and warnings/ }), 1500);
+    await say("The rules propose bonuses and warnings. HR decides, nothing is paid automatically", 4000);
+    const card = (who, btn) => page.locator("div.rounded-xl.border", { hasText: who }).filter({ has: page.getByRole("button", { name: btn }) }).first();
+    await say("5 on time in a row: a 50 TND bonus for Hichem. Approved: finance and Hichem are told", 800);
+    await click(card("Hichem Karray", "Approve bonus").getByRole("button", { name: "Approve bonus" }), 3000);
+    await say("Skander was late 4 times in November: a talk with him, not a sanction", 800);
+    await click(card("Skander Mezghani", "Noted, talk with them").getByRole("button", { name: "Noted, talk with them" }), 3000);
+    await click(page.getByRole("tab", { name: /^Rules/ }), 1500);
+    await say("HR writes its own rules: streaks, punctual months, warnings, for one team or everyone", 4000);
+    await click(page.getByRole("button", { name: "New rule" }), 1200);
+    await typeIn(page.locator("#hn"), "10 on time in a row", 45);
+    await page.locator("#hc").fill(""); await typeIn(page.locator("#hc"), "10", 120);
+    await page.locator("#ha").fill(""); await typeIn(page.locator("#ha"), "120", 120);
+    await wait(800);
+    await click(page.getByRole("button", { name: "Save the rule" }), 2500);
+    await say("The new rule looks back two months: the employees who earned it appear at once", 4500);
+    await signOut();
+    await signIn(DRIVER, "Hichem Karray, driver, on his phone");
+    const allow = page.getByRole("button", { name: "Allow position at arrival" });
+    if (await allow.count()) await click(allow, 1500);
+    await say("On his phone, Hichem sees his own score, his run and his bonus: the same figures as HR", 4500);
+    await click(page.getByRole("button", { name: /Notifications/ }), 3500);
+    await page.keyboard.press("Escape"); await wait(500);
+    await signOut();
+    await signIn(FIN, "Karim Feki, finance");
+    await say("Finance receives each approved bonus, to pay it with the next payroll", 1000);
+    await click(page.getByRole("button", { name: /Notifications/ }), 4000);
+    await page.keyboard.press("Escape"); await wait(500);
+    await signOut();
+    await signIn(ADMIN, "Nesrine Ghorbel, administrator");
+    await go("/admin/settings");
+    await scroll(page.getByText("People and punctuality (M11)"));
+    await say("Margins and the score formula are settings too", 4000);
+    await say("GPCOps: operations, clients and people, in one platform", 5000);
   });
 
   console.log("done", code);

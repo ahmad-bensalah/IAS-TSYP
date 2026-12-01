@@ -37,7 +37,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: "/purchasing/inventory", label: "Inventory", icon: I(ClipboardList) },
   ],
   crew: [{ to: "/crew", label: "Mission", icon: I(Truck), end: true }],
-  commercial: [], hr: [],
+  commercial: [], hr: [{ to: "/hr", label: "People", icon: I(UsersIcon), end: true }],
   tech_eng: [{ to: "/visits", label: "Site visits", icon: I(HardHat), end: true }],
   tech_mgr: [{ to: "/reviews", label: "Technical reviews", icon: I(ShieldCheck), end: true }],
   admin: [{ to: "/admin/users", label: "Users", icon: I(UsersIcon), end: true },

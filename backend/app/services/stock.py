@@ -101,6 +101,11 @@ def approve(s: Session, cart: m.Cart, user: m.Employee) -> dict:
             notify(s, f"{it.sku} below minimum", f"Stock {it.stock_qty} {it.unit}, minimum {it.min_stock}",
                    to_role="purchasing", kind="risk")
     cart.status, cart.approved_by, cart.approved_at = "approved", user.employee_id, m.utcnow()
+    if cart.created_at:
+        from .. import constants
+        from . import hr
+        hr.record(s, user.employee_id, "cart_pick", p.project_id, cart.created_at, cart.approved_at,
+                  margin_min=constants.get_all(s)["hr_pick_hours"] * 60)
     hardware.led_clear(cart.warehouse)
     s.flush()
     if p.state == "STOCK_REQUESTED":

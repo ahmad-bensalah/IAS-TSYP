@@ -8,7 +8,7 @@ import { Button, Chip, cx, ErrorState, PageHeader, Panel, Table, Tabs, useToast 
 
 const GROUP_LABEL: Record<string, string> = { M1: "Kit compatibility (M1)", M2: "Ranking weights (M2)", M3: "Dispatch (M3)", M4: "Stock forecast (M4)",
   M8: "Automatic sizing (M8)", M9: "Quotation (M9)", M10: "Regional grouping (M10)", crew: "Field traceability", tests: "Commissioning tests",
-  workflow: "Workflow", simulation: "What-if analysis" };
+  people: "People and punctuality (M11)", workflow: "Workflow", simulation: "What-if analysis" };
 
 function Settings() {
   const { data, error, reload } = useFetch<any[]>("/admin/settings");

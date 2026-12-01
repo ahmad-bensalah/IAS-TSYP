@@ -53,6 +53,9 @@ const ACC = Object.fromEntries(fs.readFileSync(path.join(__dirname, "..", "data"
   await click(page.locator("main tbody tr")); await esc();
   for (const id of ["E07", "E09", "E12", "E15", "E08"]) { await as(id); await go("/crew"); }
   await as("E16"); await go("/visits"); await click(page.getByText(/R0003/)); await esc(); await click(page.getByText(/R0006/)); await esc();
+  await as("E06"); await go("/hr"); await click(page.getByText("Hichem Karray").first()); await esc();
+  for (const tab of await page.getByRole("tab").all()) { await tab.click().catch(() => {}); await grab(); }
+  await click(page.getByRole("button", { name: /New rule|Nouvelle règle/ })); await esc();
   await as("E18"); await go("/reviews"); await click(page.getByText("R0005")); await esc();
   const out = [...all].sort();
   fs.writeFileSync(process.argv[2] || "i18n-missing.json", JSON.stringify(out, null, 1));

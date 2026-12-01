@@ -1,13 +1,14 @@
 // French catalogue. Keys are the English texts as shown on screen; {1}, {2}… stand for any value
 // (numbers, IDs, dates, names). Split by area; later parts win on duplicates.
 import { CORE } from "./fr_core";
+import { HR } from "./fr_hr";
 import { MORE } from "./fr_more";
 import { OPS } from "./fr_ops";
 import { PM } from "./fr_pm";
 import { PORTAL } from "./fr_portal";
 import { SERVER } from "./fr_server";
 
-export const FR: Record<string, string> = { ...SERVER, ...CORE, ...PM, ...OPS, ...PORTAL, ...MORE };
+export const FR: Record<string, string> = { ...SERVER, ...CORE, ...PM, ...OPS, ...PORTAL, ...HR, ...MORE };
 
 /** Special cases that a key cannot express. */
 export const FR_PATTERNS: [RegExp, string | ((m: RegExpMatchArray, t: (s: string) => string) => string)][] = [

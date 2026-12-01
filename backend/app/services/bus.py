@@ -57,7 +57,7 @@ def _put(q: asyncio.Queue, msg: str):
         q.put_nowait(msg)
 
 
-ROLE_HOME = {"wh1": "/warehouse", "wh2": "/warehouse", "purchasing": "/purchasing", "tech_mgr": "/reviews", "tech_eng": "/visits"}
+ROLE_HOME = {"wh1": "/warehouse", "wh2": "/warehouse", "purchasing": "/purchasing", "tech_mgr": "/reviews", "tech_eng": "/visits", "hr": "/hr", "finance": "/finance"}
 
 
 def notify(s: Session, title: str, body: str = "", *, to_role: str | None = None, to_user: str | None = None,

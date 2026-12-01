@@ -1,6 +1,6 @@
 // Crew mobile flow (PWA): consent, today's mission, truck loaded (gate), departure, arrival with GPS, before photo,
 // install timer, after photo, back at warehouse. Everything timestamped; GPS only with consent.
-import { Camera, MapPin, OctagonX, ShieldCheck, Timer } from "lucide-react";
+import { Camera, Flame, MapPin, OctagonX, ShieldCheck, Timer } from "lucide-react";
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 import VirtualGate from "../../hw/VirtualGate";
@@ -108,6 +108,27 @@ function Elapsed({ since }: { since: string }) {
   return <span className="mono text-xl">{String(Math.floor(s / 3600)).padStart(2, "0")}:{String(Math.floor((s % 3600) / 60)).padStart(2, "0")}:{String(s % 60).padStart(2, "0")}</span>;
 }
 
+/** The employee's own punctuality, measured by the app (same figures HR sees). */
+function MyPunctuality() {
+  const { data } = useFetch<any>("/hr/me");
+  useLiveRefresh(["notification"], () => {});
+  if (!data || data.score === null) return null;
+  const next = 5 - (data.streak % 5);
+  return (
+    <section className="panel p-4" aria-label="My punctuality">
+      <div className="flex items-center gap-3">
+        <span className="w-11 h-11 rounded-full bg-ok-bg text-ok grid place-items-center"><Flame size={20} aria-hidden /></span>
+        <div className="flex-1 min-w-0"><p className="font-semibold">{`${data.streak} on time in a row`}</p>
+          <p className="text-sm text-muted">{data.streak >= 5 && data.streak % 5 === 0 ? "Bonus earned for this run." : `${next} more on time for the next bonus.`}</p></div>
+        <div className="text-right"><p className="text-2xl font-semibold tabular-nums">{data.score}</p><p className="text-xs text-muted">score</p></div>
+      </div>
+      <div className="flex gap-1 mt-3">{data.last.map((x: any, i: number) => (
+        <span key={i} className={cx("flex-1 h-2 rounded-full", x.on_time ? "bg-ok" : "bg-blocked")} title={x.on_time ? "On time" : `${Math.round(x.late_min)} min late`} />))}</div>
+      {data.bonus_tnd > 0 && <p className="text-xs text-muted mt-2">{`Bonuses approved so far: ${data.bonus_tnd} TND`}</p>}
+    </section>
+  );
+}
+
 export default function Mission() {
   const { user } = useAuth();
   const [consented, setConsented] = useState(() => !!localStorage.getItem(SEEN) || user!.gps_consent);
@@ -123,7 +144,8 @@ export default function Mission() {
   if (error) return <ErrorState error={error} retry={reload} />;
   if (loading && !data) return <div className="max-w-md mx-auto space-y-3"><div className="skeleton h-8 w-48" /><div className="skeleton h-40" /></div>;
   if (!data || data.length === 0)
-    return <Empty art="sun" title="No mission assigned." body="When the manager approves a trip with you in the crew, it appears here with a notification." />;
+    return <div className="max-w-md mx-auto flex flex-col gap-4"><MyPunctuality />
+      <Empty art="sun" title="No mission assigned." body="When the manager approves a trip with you in the crew, it appears here with a notification." /></div>;
 
   const m = data[Math.min(sel, data.length - 1)];
   const step = async (key: string, fn: () => Promise<any>, ok: string) => {
@@ -207,6 +229,7 @@ export default function Mission() {
       </header>
 
       <div className="px-4 sm:px-0 flex flex-col gap-4 -mt-4">
+        <MyPunctuality />
         {data.length > 1 && (
           <div className="flex gap-2 overflow-x-auto pt-1">{data.map((x, i) => (
             <button key={x.dispatch_id} onClick={() => setSel(i)} aria-pressed={i === sel}

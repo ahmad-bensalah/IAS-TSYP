@@ -10,7 +10,7 @@ from sqlmodel import Session
 
 from .config import settings
 from .db import engine, init_db
-from .routers import admin, auth, crew, dispatch, finance, projects, purchasing, requests, stream, users, warehouse
+from .routers import admin, auth, crew, dispatch, finance, hr, projects, purchasing, requests, stream, users, warehouse
 from .services import bus
 from .state_machine import TransitionError, check_idle
 
@@ -47,7 +47,7 @@ async def transition_error(_: Request, e: TransitionError):
     return JSONResponse({"detail": e.message, "reasons": e.reasons}, status_code=e.status)
 
 
-for r in (auth, projects, dispatch, warehouse, crew, purchasing, admin, stream, requests, users, finance):
+for r in (auth, projects, dispatch, warehouse, crew, purchasing, admin, stream, requests, users, finance, hr):
     app.include_router(r.router)
 
 

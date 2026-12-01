@@ -258,6 +258,10 @@ def submit_survey(rid: str, body: SurveyIn, user: m.Employee = ENG, s: Session =
         raise HTTPException(409, "This visit is not open for you.")
     body.info.setdefault("preferences", {})["system"] = "grid"
     flow.complete_info(s, r, body.info, user.employee_id)
+    if r.visit_at:
+        from .. import constants
+        from ..services import hr
+        hr.record(s, user.employee_id, "site_visit", r.request_id, r.visit_at, m.utcnow(), margin_min=constants.get_all(s)["hr_visit_margin_min"])
     s.commit()
     return flow.staff_view(s, r)
 

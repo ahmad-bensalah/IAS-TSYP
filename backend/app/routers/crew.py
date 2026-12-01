@@ -97,6 +97,10 @@ def depart(dispatch_id: int, user: m.Employee = CREW, s: Session = Depends(get_s
         raise TransitionError("Pass the departure check at the gate first (truck loaded).")
     d.departed_at = m.utcnow()
     log(s, p, "departed", user.employee_id, f"Departure {d.departed_at:%H:%M}")
+    from ..services import hr
+    for dc in s.exec(select(m.DispatchCrew).where(m.DispatchCrew.dispatch_id == d.id)).all():
+        hr.record(s, dc.employee_id, "departure", p.project_id, d.planned_departure, d.departed_at, evaluate_now=False)
+    hr.evaluate(s)
     s.commit()
     return mission_view(s, d)
 
@@ -144,6 +148,8 @@ async def photo(dispatch_id: int, kind: str = Form(..., pattern="^(before|after)
     if kind == "before" and d.arrived_at:
         limit = constants.get_all(s)["before_photo_max_min"]
         late = (m.utcnow() - d.arrived_at).total_seconds() / 60
+        from ..services import hr
+        hr.record(s, user.employee_id, "before_photo", p.project_id, d.arrived_at, m.utcnow(), margin_min=limit)
         if late > limit:  # accepted (work must go on) but traced and reported at once
             log(s, p, "late_photo", user.employee_id, f"Before photo {late:.0f} min after arrival (limit {limit:.0f} min)")
             notify(s, f"{p.project_id}: late before photo", f"{late:.0f} min after arrival (limit {limit:.0f} min), {user.name}",

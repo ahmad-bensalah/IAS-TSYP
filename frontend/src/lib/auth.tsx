@@ -11,7 +11,7 @@ interface Ctx { user: User | null; loading: boolean; login: (email: string, pass
 const AuthCtx = createContext<Ctx>(null!);
 
 export const HOME: Record<Role, string> = { pm: "/pm", wh1: "/warehouse", wh2: "/warehouse", purchasing: "/purchasing",
-  crew: "/crew", commercial: "/unavailable", hr: "/unavailable", tech_eng: "/visits", tech_mgr: "/reviews", admin: "/admin/users", finance: "/finance" };
+  crew: "/crew", commercial: "/unavailable", hr: "/hr", tech_eng: "/visits", tech_mgr: "/reviews", admin: "/admin/users", finance: "/finance" };
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
