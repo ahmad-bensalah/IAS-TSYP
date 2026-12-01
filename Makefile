@@ -24,7 +24,7 @@ test:
 	@cd backend && ../$(PY) -m pytest -q
 
 e2e:
-	@node scripts/e2e.cjs && node scripts/e2e_requests.cjs && node scripts/e2e_users.cjs
+	@node scripts/e2e.cjs && node scripts/e2e_requests.cjs && node scripts/e2e_users.cjs && node scripts/e2e_lang.cjs
 
 simulate:
 	@$(PY) simulation/run.py

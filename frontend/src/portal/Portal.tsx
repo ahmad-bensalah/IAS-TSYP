@@ -1,6 +1,7 @@
 // Client portal (public): request an installation, then follow it with a tracking code.
 import { ArrowRight, Bot, CalendarClock, ClipboardCheck, HardHat, Home, Paperclip, PackageCheck, Send, Sun, Truck, Wrench } from "lucide-react";
 import { FormEvent, ReactNode, useEffect, useRef, useState } from "react";
+import { LangSwitch } from "../lib/i18n";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError } from "../lib/api";
 import { dayTime } from "../lib/format";
@@ -16,6 +17,7 @@ function PortalShell({ children }: { children: ReactNode }) {
           <img src="/gpc-mark.png" alt="" className="h-9" />
           <div className="leading-none"><p className="font-semibold text-md">Green Power Company</p><p className="text-xs text-muted mt-1">Solar installations, Sfax</p></div>
           <Link to="/track" className="ml-auto text-sm text-brand hover:underline">Track my request</Link>
+          <LangSwitch />
         </div>
       </header>
       <main className="max-w-5xl mx-auto px-4 py-8">{children}</main>

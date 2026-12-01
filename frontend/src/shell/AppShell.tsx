@@ -7,6 +7,7 @@ import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { Role, useAuth } from "../lib/auth";
 import { ROLE_LABEL } from "../lib/domain";
+import { LangSwitch } from "../lib/i18n";
 import { ago, time } from "../lib/format";
 import { useLive, useLiveRefresh } from "../lib/live";
 import { useFetch } from "../lib/useFetch";
@@ -117,6 +118,7 @@ export default function AppShell() {
               <span className={cx("w-2 h-2 rounded-full", connected ? "bg-ok" : "bg-line-strong")} aria-hidden />
               {connected ? "Live" : "Offline"}
             </span>
+            <LangSwitch />
             <Notifications />
             {crew && <Button variant="ghost" className="md:hidden" onClick={() => nav("/account")}>Account</Button>}
             {crew && <Button variant="ghost" className="md:hidden" onClick={() => { logout(); nav("/login"); }} icon={<LogOut size={16} aria-hidden />}>Sign out</Button>}

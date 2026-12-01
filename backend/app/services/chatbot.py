@@ -139,7 +139,7 @@ def handle(s: Session, r: m.InstallRequest, text: str, file: bytes | None) -> No
             done = ok(f"12 months, {sum(vals):,.0f} kWh per year.".replace(",", " "))
     elif key == "increase":
         v = re.findall(NUM, text)
-        pct = float(v[0].replace(",", ".")) if v else (0.0 if re.search(r"\b(no|non|none|0)\b", text.lower()) else None)
+        pct = float(v[0].replace(",", ".")) if v else (0.0 if re.search(r"\b(no|non|none|aucun|aucune|rien|0)\b", text.lower()) else None)
         if pct is None or not 0 <= pct <= 200:
             done = retry("Please give a percentage between 0 and 200 (for example 10), or 0.")
         else:
@@ -151,10 +151,14 @@ def handle(s: Session, r: m.InstallRequest, text: str, file: bytes | None) -> No
         if res is None:  # rule fallback
             n = [float(x.replace(",", ".")) for x in re.findall(NUM, text)]
             low = text.lower()
-            res = {"roof_type": next((t for t in ("concrete", "tile", "metal") if t in low or {"concrete": "béton", "tile": "tuile"}.get(t, "#") in low), "other"),
+            word = lambda *ws: any(w in low for w in ws)  # English or French answers
+            res = {"roof_type": "concrete" if word("concrete", "béton", "beton", "dalle") else "tile" if word("tile", "tuile")
+                   else "metal" if word("metal", "métal", "tôle", "tole", "bac acier") else "other",
                    "length_m": n[0] if len(n) > 0 else None, "width_m": n[1] if len(n) > 1 else None, "age_years": n[2] if len(n) > 2 else None,
-                   "condition": next((c for c in ("good", "fair", "poor") if c in low), None),
-                   "shading": "none" if "no shad" in low or "none" in low else ("heavy" if "heavy" in low else ("partial" if "shad" in low or "tree" in low else None))}
+                   "condition": "good" if word("good", "bon", "neuf", "new") else "fair" if word("fair", "moyen", "correct")
+                   else "poor" if word("poor", "mauvais", "abîm", "fissur") else None,
+                   "shading": "none" if word("no shad", "none", "aucun", "pas d'ombr", "sans ombr") else "heavy" if word("heavy", "beaucoup", "fort")
+                   else "partial" if word("shad", "tree", "ombr", "arbre") else None}
             method = "rule"
         else:
             method = "ai"
@@ -182,7 +186,7 @@ def handle(s: Session, r: m.InstallRequest, text: str, file: bytes | None) -> No
             done = retry("Please tell us where the inverter can be installed.")
         else:
             info["preferences"].update({"system": "grid", "inverter_location": text.strip()[:120]})
-            note = " Note: batteries and off-grid systems are not offered; we install grid-connected systems." if re.search(r"batter|hybrid|off.?grid", text.lower()) else ""
+            note = " Note: batteries and off-grid systems are not offered; we install grid-connected systems." if re.search(r"batter|hybrid|off.?grid|autonome|isolé", text.lower()) else ""
             done = ok("Inverter location noted." + note)
 
     r.info, r.checks = json.dumps(info), json.dumps(checks)

@@ -40,8 +40,15 @@ Other commands:
 | Command | Does |
 |---|---|
 | `make test` | 36 backend tests: every transition, forbidden transitions, the engines, privacy, login, the full happy path |
-| `make e2e` | browser end-to-end tests (Playwright): full project life cycle (15 checks) and the client request flow (6 checks); needs `make demo` running and a fresh database |
+| `make e2e` | browser end-to-end tests (Playwright): project life cycle (15 checks), client requests (6), user management (8), languages (11); needs `make demo` running and a fresh database |
 | `make simulate` | the December experiment: 100 seeds, CSV and charts in `simulation/out/` |
+
+## Languages
+
+The whole platform (staff screens, client portal, assistant, server messages) is in **French and English**.
+Use the FR / EN switch in the top bar; the choice is kept in the browser, and French is the default for
+French-language browsers. Translations are in `frontend/src/i18n/`; `node scripts/i18n_crawl.cjs` (dev
+server running) visits every screen in French and lists any text still missing.
 
 ## Client portal
 

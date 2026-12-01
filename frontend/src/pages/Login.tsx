@@ -4,6 +4,7 @@ import { FormEvent, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ApiError } from "../lib/api";
 import { HOME, useAuth } from "../lib/auth";
+import { LangSwitch } from "../lib/i18n";
 import { Button, ErrorState, Field, Input } from "../ui";
 
 /** Drawn scene: rooftops with panels, the warehouse and a truck on the road (SVG, no images). */
@@ -70,7 +71,8 @@ export default function Login() {
         <div className="mt-auto hidden lg:block"><Scene /></div>
       </aside>
 
-      <main className="p-6 lg:p-14 flex flex-col justify-center items-center w-full">
+      <main className="relative p-6 lg:p-14 flex flex-col justify-center items-center w-full">
+        <LangSwitch className="absolute top-6 right-6" />
         <div className="w-full max-w-md">
           <form onSubmit={submit} className="panel rounded-2xl p-7" aria-label="Sign in">
             <h2 className="text-xl">Sign in</h2>

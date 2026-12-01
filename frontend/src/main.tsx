@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AuthProvider, HOME, Role, useAuth } from "./lib/auth";
+import { LangProvider } from "./lib/i18n";
 import { LiveProvider } from "./lib/live";
 import Account from "./pages/account/Account";
 import Admin from "./pages/admin/Admin";
@@ -92,6 +93,7 @@ if ("serviceWorker" in navigator && import.meta.env.PROD) navigator.serviceWorke
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
+    <LangProvider>
     <BrowserRouter>
       <AuthProvider>
         <ToastProvider>
@@ -99,5 +101,6 @@ createRoot(document.getElementById("root")!).render(
         </ToastProvider>
       </AuthProvider>
     </BrowserRouter>
+    </LangProvider>
   </StrictMode>,
 );
