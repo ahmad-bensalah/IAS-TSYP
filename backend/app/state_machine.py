@@ -148,8 +148,8 @@ def _propose_date(s, p, user, kw):
     if r:  # the client confirms the date on the tracking page
         p.client_date = "proposed"
         from .services.requests_flow import event
-        event(s, r, f"We propose to install your system on {d.isoformat()}. Accept the date or propose another one below.", user.employee_id)
-    return ("Delayed to " if delayed else "Launch date proposed: ") + d.isoformat()
+        event(s, r, f"We propose to install your system on {d:%a %d %b}. Accept the date or propose another one below.", user.employee_id)
+    return ("Delayed to " if delayed else "Launch date proposed: ") + f"{d:%a %d %b}"
 
 
 def _accept(s, p, user, kw):
@@ -377,7 +377,7 @@ def check_idle(s: Session) -> int:
                                             m.Project.idle_alerts_sent < 1, m.Project.is_simulated == False)).all():  # noqa: E712
         p.idle_alerts_sent += 1
         notify(s, f"{p.project_id} is waiting for your decision",
-               f"Launch date {p.launch_date} proposed {int(minutes)} min ago. Accept or delay.",
+               f"Launch date {p.launch_date:%a %d %b} proposed {int(minutes)} min ago. Accept or delay.",
                to_role="pm", kind="risk", project_id=p.project_id)
         log(s, p, "idle_alert", "system", f"Idle in DATE_PROPOSED for more than {int(minutes)} min")
         sent += 1

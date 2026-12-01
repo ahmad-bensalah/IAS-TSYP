@@ -1,6 +1,7 @@
 import {
   Archive, Bell, HardHat, MapPinned, Users as UsersIcon, Inbox, ShieldCheck, BoxesIcon, ClipboardList, Gauge, LayoutGrid, ListOrdered, LogOut, Map, PackageCheck, Plus,
   Route, Search, Settings2, ShoppingCart, Truck, Warehouse,
+  UserRound,
 } from "lucide-react";
 import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
@@ -114,15 +115,15 @@ export default function AppShell() {
             <Search size={15} aria-hidden /><span className="flex-1 text-left">Search project ID or page</span>
             <kbd className="mono text-xs border border-line rounded px-1">Ctrl K</kbd>
           </button>
-          <div className={cx("flex items-center gap-3", crew && "ml-auto")}>
+          <div className={cx("flex items-center gap-2 md:gap-3", crew && "ml-auto")}>
             <span className="hidden md:inline-flex items-center gap-1.5 text-sm text-muted" title="Live updates">
               <span className={cx("w-2 h-2 rounded-full", connected ? "bg-ok" : "bg-line-strong")} aria-hidden />
               {connected ? "Live" : "Offline"}
             </span>
             <LangSwitch />
             <Notifications />
-            {crew && <Button variant="ghost" className="md:hidden" onClick={() => nav("/account")}>Account</Button>}
-            {crew && <Button variant="ghost" className="md:hidden" onClick={() => { logout(); nav("/login"); }} icon={<LogOut size={16} aria-hidden />}>Sign out</Button>}
+            {crew && <Button variant="ghost" className="md:hidden px-2.5" title="Account" onClick={() => nav("/account")} icon={<UserRound size={18} aria-hidden />}><span className="sr-only">Account</span></Button>}
+            {crew && <Button variant="ghost" className="md:hidden px-2.5" title="Sign out" onClick={() => { logout(); nav("/login"); }} icon={<LogOut size={18} aria-hidden />}><span className="sr-only">Sign out</span></Button>}
           </div>
         </header>
         <main id="main" className="flex-1 px-4 lg:px-8 py-7 min-w-0"><Outlet /></main>
@@ -165,7 +166,7 @@ function Notifications() {
         {unread > 0 && <span className="mono text-xs bg-blocked text-white rounded px-1">{unread}</span>}
       </Button>
       {open && (
-        <div className="absolute right-0 mt-2 w-[min(380px,90vw)] panel shadow-pop z-30">
+        <div className="fixed left-3 right-3 top-16 md:absolute md:left-auto md:right-0 md:top-auto mt-2 md:w-[380px] panel shadow-pop z-30">
           <div className="flex items-center justify-between h-11 px-4 border-b border-line">
             <p className="font-semibold">Notifications</p>
             <Button variant="ghost" onClick={async () => { await api("/notifications/read", { body: {} }); reload(); }}>Mark all read</Button>

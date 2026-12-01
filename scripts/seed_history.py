@@ -242,7 +242,7 @@ class Builder:
         self.ev(p, "created", "E01", t, None, "NEW", "Project created from template " + p.template_id)
         p.created_at = created
         t += timedelta(hours=rng.randint(2, 30))
-        self.ev(p, "transition", "E01", t, "NEW", "DATE_PROPOSED", f"Launch date proposed: {day.isoformat()}")
+        self.ev(p, "transition", "E01", t, "NEW", "DATE_PROPOSED", f"Launch date proposed: {day:%a %d %b}")
         t += timedelta(hours=rng.randint(4, 48))
         self.ev(p, "transition", "E01", t, "DATE_PROPOSED", "ACCEPTED", "M1 compatibility passed")
         if stop < order.index("STOCK_REQUESTED"):

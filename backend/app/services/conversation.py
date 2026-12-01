@@ -28,7 +28,7 @@ def client_says(s: Session, r: m.InstallRequest, text: str):
     s.add(m.ProjectMessage(request_id=r.request_id, sender="client", text=text[:1000]))
     v = client_view(s, r)
     p = s.get(m.Project, r.project_id) if r.project_id else None
-    reply, escalate = faq.answer(text, v["label"], v["progress"], p.launch_date.isoformat() if p and p.launch_date else None)
+    reply, escalate = faq.answer(text, v["label"], v["progress"], f"{p.launch_date:%a %d %b}" if p and p.launch_date else None)
     if reply:
         s.add(m.ProjectMessage(request_id=r.request_id, sender="assistant", text=reply))
     if escalate or not reply:  # a person answers
@@ -54,9 +54,9 @@ def client_date(s: Session, r: m.InstallRequest, accept: bool, text: str = ""):
         raise TransitionError("There is no installation date waiting for your answer.")
     if accept:
         p.client_date = "accepted"
-        event(s, r, f"You accepted the installation date {p.launch_date.isoformat()}.")
-        log(s, p, "client_date", "client", f"Client accepted the launch date {p.launch_date}")
-        notify(s, f"{p.project_id}: client accepted the date", f"{r.name}, {p.launch_date.isoformat()}", to_role="pm", project_id=p.project_id)
+        event(s, r, f"You accepted the installation date {p.launch_date:%a %d %b}.")
+        log(s, p, "client_date", "client", f"Client accepted the launch date {p.launch_date:%a %d %b}")
+        notify(s, f"{p.project_id}: client accepted the date", f"{r.name}, {p.launch_date:%a %d %b}", to_role="pm", project_id=p.project_id)
     else:
         if len(text.strip()) < 3:
             raise TransitionError("Tell us which date suits you.", status=422)

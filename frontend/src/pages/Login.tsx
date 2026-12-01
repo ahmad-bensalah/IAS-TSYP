@@ -72,7 +72,7 @@ export default function Login() {
       </aside>
 
       <main className="relative p-6 lg:p-14 flex flex-col justify-center items-center w-full">
-        <LangSwitch className="absolute top-6 right-6" />
+        <LangSwitch className="self-end mb-4 lg:mb-0 lg:absolute lg:top-6 lg:right-6" />
         <div className="w-full max-w-md">
           <form onSubmit={submit} className="panel rounded-2xl p-7" aria-label="Sign in">
             <h2 className="text-xl">Sign in</h2>

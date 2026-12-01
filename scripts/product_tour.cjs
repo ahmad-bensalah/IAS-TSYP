@@ -32,11 +32,13 @@ const CLIENT = { name: "Sami Gharbi", phone: "+216 22 456 789", address: "Sayada
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "en-US",
     ...(SHOTS ? {} : { recordVideo: { dir: OUT, size: { width: 1280, height: 800 } } }) });
   await ctx.addInitScript(() => { localStorage.setItem("gpc.lang", "en"); });
-  const page = await ctx.newPage();
-  page.on("pageerror", (e) => console.log("PAGE ERROR", e.message));
+  const main = await ctx.newPage();
+  const T0 = Date.now();
+  let page = main; // the crew phone screens swap this for a phone-sized page
+  main.on("pageerror", (e) => console.log("PAGE ERROR", e.message));
   const wait = (ms) => page.waitForTimeout(SHOTS ? Math.min(ms, 400) : ms);
   let cap = "", shot = 0;
-  const paint = () => page.evaluate((t) => {
+  const paint = () => main.evaluate((t) => {
     let el = document.getElementById("__cap");
     if (!t) { el?.remove(); return; }
     if (!el) {
@@ -47,8 +49,8 @@ const CLIENT = { name: "Sami Gharbi", phone: "+216 22 456 789", address: "Sayada
     }
     el.textContent = t;
   }, cap).catch(() => {});
-  page.on("load", () => { paint(); });
-  page.on("framenavigated", () => setTimeout(paint, 300));
+  main.on("load", () => { paint(); });
+  main.on("framenavigated", () => setTimeout(paint, 300));
   const say = async (t, ms = 2500) => { cap = t; await paint(); await wait(ms); if (SHOTS) await page.screenshot({ path: path.join(OUT, `${String(++shot).padStart(3, "0")}.png`) }); };
   const snap = async (name) => { if (SHOTS) await page.screenshot({ path: path.join(OUT, `${String(++shot).padStart(3, "0")}-${name}.png`) }); };
   const settle = async () => { await page.waitForLoadState("networkidle").catch(() => {}); await paint(); };
@@ -59,8 +61,7 @@ const CLIENT = { name: "Sami Gharbi", phone: "+216 22 456 789", address: "Sayada
 
   const signOut = async () => {
     cap = ""; await paint();
-    const b = page.getByRole("button", { name: "Sign out" });
-    await click(b.first(), 1200);
+    await click(page.locator("button:visible", { hasText: "Sign out" }), 1200);
     await page.waitForURL(/\/login/);
     await paint();
   };
@@ -73,6 +74,37 @@ const CLIENT = { name: "Sami Gharbi", phone: "+216 22 456 789", address: "Sayada
     await click(page.getByRole("button", { name: "Sign in" }), 1800);
     await settle();
   };
+  // Phone screens: recorded in their own phone-sized window; the main video shows the captions beside it,
+  // and ffmpeg places the phone recording on the right at the same moment (see phones.json).
+  const phones = [];
+  let phoneCtx = null;
+  const BACKDROP = (title) => `<html><body style="margin:0;background:#eef2f8;font-family:Rubik,system-ui,sans-serif">
+    <style>#__cap{left:90px!important;top:340px!important;bottom:auto!important;transform:none!important;max-width:560px!important;
+      background:transparent!important;color:#1a1d29!important;font:500 28px/1.4 Rubik,system-ui,sans-serif!important;box-shadow:none!important;
+      text-align:left!important;padding:0!important}</style>
+    <div style="position:absolute;left:90px;top:210px;display:flex;align-items:center;gap:14px">
+      <img src="${BASE}/gpc-mark.png" style="height:52px"><div><div style="font-weight:600;font-size:22px;color:#1a1d29">GPCOps</div>
+      <div style="font-size:15px;color:#5b6475">${title}</div></div></div></body></html>`;
+  const phoneOn = async (title) => {
+    cap = "";
+    await main.setContent(BACKDROP(title));
+    phoneCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, locale: "en-US",
+      ...(SHOTS ? {} : { recordVideo: { dir: path.join(OUT, "phone"), size: { width: 390, height: 844 } } }) });
+    await phoneCtx.addInitScript(() => { localStorage.setItem("gpc.lang", "en"); });
+    page = await phoneCtx.newPage();
+    page.on("pageerror", (e) => console.log("PHONE ERROR", e.message));
+    phones.push({ start: (Date.now() - T0) / 1000 });
+  };
+  const phoneOff = async () => {
+    const vid = page.video();
+    phones.at(-1).end = (Date.now() - T0) / 1000;
+    await phoneCtx.close();
+    if (vid) phones.at(-1).file = await vid.path();
+    page = main;
+    cap = "";
+    await go("/login");
+  };
+
   let started = !process.env.START;
   const stage = async (name, fn) => {
     if (!started && name === process.env.START) started = true;
@@ -386,7 +418,7 @@ const CLIENT = { name: "Sami Gharbi", phone: "+216 22 456 789", address: "Sayada
   // ================================================================== 12. the crew on site
   await stage("crew", async () => {
     const driver = trip.crew.find((c) => c.is_driver).employee_id;
-    await page.setViewportSize({ width: 1280, height: 800 });
+    await phoneOn("Crew app · the driver's phone");
     await signIn(driver, "the driver, on his phone");
     const allow = page.getByRole("button", { name: "Allow position at arrival" });
     if (await allow.count()) { await say("Position is used only with his consent", 1500); await click(allow, 1500); }
@@ -422,6 +454,7 @@ const CLIENT = { name: "Sami Gharbi", phone: "+216 22 456 789", address: "Sayada
     await click(page.getByRole("button", { name: "Back at the warehouse" }), 2500);
     await say("Mission closed", 1500);
     await signOut();
+    await phoneOff();
   });
 
   // ================================================================== 13. STEG reception, final check, after-sales
@@ -481,9 +514,9 @@ const CLIENT = { name: "Sami Gharbi", phone: "+216 22 456 789", address: "Sayada
     const dr = page.getByRole("dialog");
     await dr.evaluate((d) => { const sc = [...d.querySelectorAll("*")].find((e) => e.scrollHeight > e.clientHeight + 50 && getComputedStyle(e).overflowY !== "visible"); if (sc) sc.scrollBy({ top: 420, behavior: "smooth" }); }).catch(() => {});
     await say("Every commitment with its planned time, the real time and the delay", 4000);
+    await say("The rules propose bonuses and warnings. HR decides, nothing is paid automatically", 200);
     await page.keyboard.press("Escape"); await wait(800);
-    await click(page.getByRole("tab", { name: /Bonuses and warnings/ }), 1500);
-    await say("The rules propose bonuses and warnings. HR decides, nothing is paid automatically", 4000);
+    await click(page.getByRole("tab", { name: /Bonuses and warnings/ }), 3800);
     const card = (who, btn) => page.locator("div.rounded-xl.border", { hasText: who }).filter({ has: page.getByRole("button", { name: btn }) }).first();
     await say("5 on time in a row: a 50 TND bonus for Hichem. Approved: finance and Hichem are told", 800);
     await click(card("Hichem Karray", "Approve bonus").getByRole("button", { name: "Approve bonus" }), 3000);
@@ -499,6 +532,7 @@ const CLIENT = { name: "Sami Gharbi", phone: "+216 22 456 789", address: "Sayada
     await click(page.getByRole("button", { name: "Save the rule" }), 2500);
     await say("The new rule looks back two months: the employees who earned it appear at once", 4500);
     await signOut();
+    await phoneOn("Crew app · Hichem's phone");
     await signIn(DRIVER, "Hichem Karray, driver, on his phone");
     const allow = page.getByRole("button", { name: "Allow position at arrival" });
     if (await allow.count()) await click(allow, 1500);
@@ -506,6 +540,7 @@ const CLIENT = { name: "Sami Gharbi", phone: "+216 22 456 789", address: "Sayada
     await click(page.getByRole("button", { name: /Notifications/ }), 3500);
     await page.keyboard.press("Escape"); await wait(500);
     await signOut();
+    await phoneOff();
     await signIn(FIN, "Karim Feki, finance");
     await say("Finance receives each approved bonus, to pay it with the next payroll", 1000);
     await click(page.getByRole("button", { name: /Notifications/ }), 4000);
@@ -519,6 +554,9 @@ const CLIENT = { name: "Sami Gharbi", phone: "+216 22 456 789", address: "Sayada
   });
 
   console.log("done", code);
+  fs.writeFileSync(path.join(OUT, "phones.json"), JSON.stringify(phones, null, 1));
+  const mv = main.video();
   await ctx.close();
+  if (mv) fs.renameSync(await mv.path(), path.join(OUT, "main.webm"));
   await browser.close();
 })().catch((e) => { console.error(e); process.exit(1); });
