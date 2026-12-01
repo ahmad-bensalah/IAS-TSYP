@@ -63,7 +63,7 @@ DEFAULTS: dict[str, tuple[str, str, str]] = {
     "group_min_pct": ("50", "M10", "Minimum validated payment to join a regional group, %"),
     # --- workflow
     "idle_alert_minutes": ("2880", "workflow", "Idle alert after this long in DATE_PROPOSED (48 h)"),
-    "idle_alert_minutes_demo": ("1", "workflow", "Idle alert in demo mode"),
+    "idle_alert_minutes_test": ("1", "workflow", "Idle alert in test mode, minutes"),
     "warranty_months": ("24", "workflow", "Default warranty length (assumption)"),
     # --- simulation
     "wrong_pick_prob": ("0.03", "simulation", "Manual wrong-pick probability for look-alike items (assumption)"),

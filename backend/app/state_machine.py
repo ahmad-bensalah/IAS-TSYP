@@ -370,7 +370,7 @@ def transition(s: Session, p: m.Project, action: str, user: m.Employee, **kw) ->
 # ---------------------------------------------------------------- idle alert (polled by a background task)
 def check_idle(s: Session) -> int:
     c = constants.get_all(s)
-    minutes = c["idle_alert_minutes_demo"] if settings.demo_mode else c["idle_alert_minutes"]
+    minutes = c["idle_alert_minutes_test"] if settings.demo_mode else c["idle_alert_minutes"]
     limit = m.utcnow() - timedelta(minutes=minutes)
     sent = 0
     for p in s.exec(select(m.Project).where(m.Project.state == "DATE_PROPOSED", m.Project.state_since < limit,

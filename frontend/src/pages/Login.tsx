@@ -1,7 +1,7 @@
 // Sign-in: work email and password. The role comes from the account (first.last.<role>@gpc.com).
-import { ClipboardList, Lock, Mail } from "lucide-react";
+import { ClipboardList, Lock, Mail, Sun } from "lucide-react";
 import { FormEvent, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { ApiError } from "../lib/api";
 import { HOME, useAuth } from "../lib/auth";
 import { LangSwitch } from "../lib/i18n";
@@ -92,6 +92,13 @@ export default function Login() {
             <p className="mt-4 text-xs text-muted flex items-center gap-1.5"><Mail size={14} aria-hidden />Forgot your password? Ask your administrator.</p>
           </form>
 
+          <div className="mt-4 rounded-2xl border border-line bg-brand-tint p-5 flex flex-wrap items-center gap-3">
+            <Sun size={22} className="text-brand" aria-hidden />
+            <span className="flex-1 min-w-[180px]"><span className="block font-semibold">Are you a client?</span>
+              <span className="block text-sm text-muted">Ask for a solar installation or follow your request.</span></span>
+            <Link to="/request" className="h-10 px-4 rounded-lg bg-brand text-white grid place-items-center font-medium hover:opacity-90">Request an installation</Link>
+            <Link to="/track" className="h-10 px-4 rounded-lg border border-line-strong bg-surface grid place-items-center font-medium hover:bg-paper">Track my request</Link>
+          </div>
           <p className="mt-6 text-xs text-muted flex items-center gap-1.5"><ClipboardList size={14} aria-hidden />Access is limited to GPC staff. Every action is logged.</p>
         </div>
       </main>

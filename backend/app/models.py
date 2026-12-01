@@ -2,7 +2,7 @@
 
 Every row created by a seed script has is_simulated=True (shown as "Simulated data" in the UI).
 """
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from typing import Optional
 
 from pydantic import NaiveDatetime
@@ -10,21 +10,9 @@ from pydantic import NaiveDatetime
 from sqlmodel import Field, SQLModel
 
 
-_OFFSET = timedelta(0)  # business date = wall clock + offset (scenario page, administrator only)
-
-
-def set_offset_days(days: int):
-    global _OFFSET
-    _OFFSET = timedelta(days=days)
-
-
-def offset_days() -> int:
-    return _OFFSET.days
-
-
 def utcnow() -> datetime:
-    """Business time: local wall-clock time (one server in Sfax) plus the scenario offset."""
-    return (datetime.now() + _OFFSET).replace(microsecond=0)
+    """Local wall-clock time (one server in Sfax)."""
+    return datetime.now().replace(microsecond=0)
 
 
 def today() -> date:
@@ -502,9 +490,3 @@ class ProjectMessage(SQLModel, table=True):
     ts: NaiveDatetime = Field(default_factory=utcnow)
     read_by_staff: bool = False
     read_by_client: bool = False
-
-
-class BusinessClock(SQLModel, table=True):
-    """Days added to the wall clock (set on the scenario page). One row."""
-    id: int = Field(default=1, primary_key=True)
-    offset_days: int = 0

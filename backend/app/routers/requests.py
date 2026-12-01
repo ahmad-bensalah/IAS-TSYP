@@ -99,6 +99,19 @@ def decline_quote(code: str, body: DeclineIn, s: Session = Depends(get_session))
     return flow.client_view(s, r)
 
 
+@router.get("/public/requests/{code}/files/{fid}")
+def client_file(code: str, fid: int, s: Session = Depends(get_session)):
+    """A photo the client sent in the chat, shown back in the conversation. Only with the request's tracking code."""
+    r = by_code(s, code)
+    f = s.get(m.RequestFile, fid)
+    if not f or f.request_id != r.request_id:
+        raise HTTPException(404, "File not found.")
+    path = (settings.photo_dir / f.file_name).resolve()
+    if settings.photo_dir.resolve() not in path.parents or not path.exists():
+        raise HTTPException(404, "File missing.")
+    return FileResponse(path, headers={"Cache-Control": "private, max-age=3600"})
+
+
 class MessageIn(BaseModel):
     text: str = Field(min_length=1, max_length=1000)
 

@@ -6,7 +6,8 @@ import { dayTime } from "../../lib/format";
 import { useFetch } from "../../lib/useFetch";
 import { Button, Chip, cx, ErrorState, PageHeader, Panel, Table, Tabs, useToast } from "../../ui";
 
-const GROUP_LABEL: Record<string, string> = { M1: "M1 compatibility", M2: "M2 ranking weights", M3: "M3 dispatch", M4: "M4 forecast",
+const GROUP_LABEL: Record<string, string> = { M1: "Kit compatibility (M1)", M2: "Ranking weights (M2)", M3: "Dispatch (M3)", M4: "Stock forecast (M4)",
+  M8: "Automatic sizing (M8)", M9: "Quotation (M9)", M10: "Regional grouping (M10)", crew: "Field traceability", tests: "Commissioning tests",
   workflow: "Workflow", simulation: "What-if analysis" };
 
 function Settings() {
@@ -112,7 +113,7 @@ export default function Admin() {
   const [tab, setTab] = useState("settings");
   return (
     <div className="max-w-[1500px]">
-      <PageHeader title="Admin" context="Planning rules, engine weights, hardware and the audit log." />
+      <PageHeader title="Settings" context="Planning rules, engine weights, hardware and the audit log." />
       <div className="mb-4"><Tabs value={tab} onChange={setTab} tabs={[{ key: "settings", label: "Constants" }, { key: "hw", label: "Hardware" },
         { key: "rules", label: "Rules" }, { key: "log", label: "Event log" }]} /></div>
       {tab === "settings" && <Settings />}

@@ -294,7 +294,7 @@ def client_view(s: Session, r: m.InstallRequest) -> dict:
                 select(m.ProjectMessage).where(m.ProjectMessage.request_id == r.request_id).order_by(m.ProjectMessage.id))], "financing": r.financing or None, "signed_at": r.signed_at, "full_name": r.name if r.status == "QUOTE_SENT" else None,
             "events": [{"ts": e.ts, "text": e.text} for e in s.exec(select(m.RequestEvent).where(
                 m.RequestEvent.request_id == r.request_id, m.RequestEvent.public == True).order_by(m.RequestEvent.ts))],  # noqa: E712
-            "chat": [{"id": c.id, "sender": c.sender, "text": c.text, "ts": c.ts, "file": bool(c.file_id)} for c in s.exec(
+            "chat": [{"id": c.id, "sender": c.sender, "text": c.text, "ts": c.ts, "file": c.file_id} for c in s.exec(
                 select(m.ChatMessage).where(m.ChatMessage.request_id == r.request_id).order_by(m.ChatMessage.id))]}
 
 

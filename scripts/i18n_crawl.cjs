@@ -39,7 +39,7 @@ const ACC = Object.fromEntries(fs.readFileSync(path.join(__dirname, "..", "data"
   await go("/pm/ranking"); await click(page.locator("main button, main [role=row], main li").nth(2)); await esc();
   await go("/pm/dispatch"); await click(page.getByRole("button", { name: /^Plan|^Planifier/ })); await esc();
   await as("E21"); await go("/finance"); for (const tab of await page.getByRole("tab").all()) { await tab.click().catch(() => {}); await grab(); }
-  await as("E20"); for (const u of ["/admin/users", "/admin/settings", "/admin/scenario"]) { await go(u); for (const tab of await page.getByRole("tab").all()) { await tab.click().catch(() => {}); await grab(); } }
+  await as("E20"); for (const u of ["/admin/users", "/admin/settings"]) { await go(u); for (const tab of await page.getByRole("tab").all()) { await tab.click().catch(() => {}); await grab(); } }
   await go("/admin/users"); await click(page.getByText("Sirine Ben Salah")); await esc(); await click(page.getByRole("button", { name: /New user|Nouvel utilisateur/ })); await esc();
   await as("E01");
   await go("/pm/archive"); await click(page.locator("main tbody tr")); await esc();

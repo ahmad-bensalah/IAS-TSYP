@@ -7,7 +7,6 @@ import { LiveProvider } from "./lib/live";
 import Account from "./pages/account/Account";
 import Admin from "./pages/admin/Admin";
 import Users from "./pages/admin/Users";
-import Scenario from "./pages/admin/Scenario";
 import Finance from "./pages/finance/Finance";
 import Mission from "./pages/crew/Mission";
 import Login from "./pages/Login";
@@ -79,7 +78,6 @@ function App() {
           <Route path="/account" element={<Account />} />
           <Route path="/finance" element={<Guard roles={["finance"]}><Finance /></Guard>} />
           <Route path="/admin/users" element={<Guard roles={["admin"]}><Users /></Guard>} />
-          <Route path="/admin/scenario" element={<Guard roles={["admin"]}><Scenario /></Guard>} />
           <Route path="/admin/settings" element={<Guard roles={["admin"]}><Admin /></Guard>} />
           <Route path="/warehouse" element={<Guard roles={["wh1", "wh2"]}><PickQueue /></Guard>} />
           <Route path="/warehouse/count" element={<Guard roles={["wh1", "wh2"]}><Count /></Guard>} />
