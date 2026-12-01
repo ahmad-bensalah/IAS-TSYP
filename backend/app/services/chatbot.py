@@ -126,9 +126,15 @@ def handle(s: Session, r: m.InstallRequest, text: str, file: bytes | None) -> No
         if not file:
             done = retry("Please attach a photo for this step (use the camera or file button).")
         elif key == "bill":
-            res = llm.ask_json("You check documents for a Tunisian solar installer. Look at this bill photo. Return "
+            res = llm.ask_json("You check documents for a Tunisian solar installer. Look at this bill photo. "
+                               "issuer: STEG (electricity and gas), SONEDE (water) or other. kwh_this_period: the electricity "
+                               "QUANTITY consumed on this bill (column 'Quantité' / 'الكمية', or 'consommation'), which is the "
+                               "difference between the new and old meter index; never a meter index itself, an amount in dinars "
+                               "or a reference number. Return "
                                '{"issuer": "STEG|SONEDE|other|unreadable", "is_electricity_bill": true|false, '
                                '"kwh_this_period": number|null}', image=file, mime=mime)
+            if res and not (isinstance(res.get("kwh_this_period"), (int, float)) and 1 <= res["kwh_this_period"] <= 5000):
+                res["kwh_this_period"] = None  # implausible for a household bill: do not show it
             if res is None:
                 fobj.check_note = "Not verified automatically (AI unavailable)."
                 done = ok("STEG bill received (not verified automatically).")
@@ -139,7 +145,9 @@ def handle(s: Session, r: m.InstallRequest, text: str, file: bytes | None) -> No
                 done = retry(f"This looks like a {who} bill{'' if res.get('is_electricity_bill') else ' (not electricity)'}, "
                              "not a STEG electricity bill. Please send your STEG electricity bill.")
             else:
-                fobj.check_ok, fobj.check_note = True, f"AI: STEG electricity bill, {res.get('kwh_this_period') or '?'} kWh this period"
+                kwh = res.get("kwh_this_period")
+                fobj.check_ok, fobj.check_note = True, f"AI: STEG electricity bill, {kwh or '?'} kWh this period"
+                say(s, r, f"STEG electricity bill recognised: {kwh:g} kWh on this bill." if kwh else "STEG electricity bill recognised.")
                 done = ok("STEG electricity bill recognised.", "ai")
         elif key == "panel":
             res = llm.ask_json('Does this photo show a residential electrical panel / breaker board? Return {"is_panel": true|false, "what": "short description"}',

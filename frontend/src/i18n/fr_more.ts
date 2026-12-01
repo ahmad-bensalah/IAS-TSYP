@@ -249,5 +249,6 @@ export const MORE: Record<string, string> = {
   "Finance validates the payment: the engine proposes a regional group with the Sousse project; the PM approves it.": "La finance valide le paiement : le moteur propose un groupe régional avec le projet de Sousse ; le chef de projet l'approuve.",
   "This event already ran.": "Cet événement a déjà été lancé.", "Unknown event.": "Événement inconnu.", "received, to validate": "reçu, à valider",
   "STEG approval pending (R11).": "Accord STEG en attente (R11).",
+  "STEG electricity bill recognised: {1} kWh on this bill.": "Facture d'électricité STEG reconnue : {1} kWh sur cette facture.",
   "Expected in": "Attendu dans", "Stock in": "Stock dans",
 };
