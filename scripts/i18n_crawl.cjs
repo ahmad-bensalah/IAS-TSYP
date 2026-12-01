@@ -27,7 +27,7 @@ const ACC = Object.fromEntries(fs.readFileSync(path.join(__dirname, "..", "data"
   for (const c of ["SFX7Q2M9KA", "THY9C3L5WD", "MDN2H7P4QE", "SKE5V1R8MF", "AGR3K6W2ZT", "QTE8P2L6XN"]) await go(`/track/${c}`);
 
   await as("E01");
-  for (const u of ["/pm", "/pm/requests", "/pm/ranking", "/pm/dispatch", "/pm/map", "/pm/archive", "/account"]) {
+  for (const u of ["/pm", "/pm/requests", "/pm/ranking", "/pm/dispatch", "/pm/map", "/pm/archive", "/pm/regions", "/account"]) {
     await go(u);
     for (const tab of await page.getByRole("tab").all()) { await tab.click().catch(() => {}); await grab(); }
   }
@@ -38,7 +38,8 @@ const ACC = Object.fromEntries(fs.readFileSync(path.join(__dirname, "..", "data"
   await click(page.getByRole("button", { name: /New request|Nouvelle demande/ })); await esc();
   await go("/pm/ranking"); await click(page.locator("main button, main [role=row], main li").nth(2)); await esc();
   await go("/pm/dispatch"); await click(page.getByRole("button", { name: /^Plan|^Planifier/ })); await esc();
-  await as("E20"); for (const u of ["/admin/users", "/admin/settings"]) { await go(u); for (const tab of await page.getByRole("tab").all()) { await tab.click().catch(() => {}); await grab(); } }
+  await as("E21"); await go("/finance"); for (const tab of await page.getByRole("tab").all()) { await tab.click().catch(() => {}); await grab(); }
+  await as("E20"); for (const u of ["/admin/users", "/admin/settings", "/admin/scenario"]) { await go(u); for (const tab of await page.getByRole("tab").all()) { await tab.click().catch(() => {}); await grab(); } }
   await go("/admin/users"); await click(page.getByText("Sirine Ben Salah")); await esc(); await click(page.getByRole("button", { name: /New user|Nouvel utilisateur/ })); await esc();
   await as("E01");
   await go("/pm/archive"); await click(page.locator("main tbody tr")); await esc();

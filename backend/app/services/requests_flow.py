@@ -85,7 +85,7 @@ def accept(s: Session, r: m.InstallRequest, user: m.Employee, engineer_id: str |
         eng = s.get(m.Employee, engineer_id) if engineer_id else None
         if not eng or eng.app_role != "tech_eng":
             raise TransitionError(f"The site is {r.distance_km:.0f} km from Sfax (≤ {radius:.0f} km): choose a technical engineer for the visit.", status=422)
-        if not visit_at or visit_at < datetime.now() - timedelta(minutes=5):
+        if not visit_at or visit_at < m.utcnow() - timedelta(minutes=5):
             raise TransitionError("Choose a visit date and time in the future.", status=422)
         r.channel, r.status, r.engineer_id, r.visit_at = "survey", "SURVEY_SCHEDULED", eng.employee_id, visit_at
         event(s, r, f"Request accepted. Technical engineer {eng.name.split()[0]} will visit on {visit_at:%a %d %b at %H:%M}.", user.employee_id)
@@ -221,7 +221,7 @@ def create_project(s: Session, r: m.InstallRequest, q: dict) -> m.Project:
     last = s.exec(select(m.Project.project_id).order_by(m.Project.project_id.desc())).first()
     pid = f"A{int(last[1:]) + 1:05d}"
     p = m.Project(project_id=pid, client_id=client.client_id, town=client.town, lat=r.lat, lon=r.lon, template_id=tpl,
-                  kwp=kit["kwp"], requested_date=date.today() + timedelta(days=21), payment_pct=pay_pct, steg_status="pending",
+                  kwp=kit["kwp"], requested_date=m.today() + timedelta(days=21), payment_pct=pay_pct, steg_status="pending",
                   est_road_km_from_W1=r.distance_km,
                   est_load_weight_kg=round(sum(items[k].weight_kg * n for k, n in kit["lines"].items()), 1),
                   contract_value_tnd=round(q["total_tnd"]), is_simulated=False)
@@ -288,7 +288,10 @@ def client_view(s: Session, r: m.InstallRequest) -> dict:
             "visit_at": r.visit_at, "engineer": eng.name.split()[0] if eng else None, "project_id": r.project_id,
             "launch_date": p.launch_date if p else None, "kwp": kit.get("kwp"), "production_kwh": kit.get("production_kwh"),
             "coverage_pct": kit.get("coverage_pct"), "admin_file": admin,
-            "quote": jl(r.quote, {}) or None, "financing": r.financing or None, "signed_at": r.signed_at, "full_name": r.name if r.status == "QUOTE_SENT" else None,
+            "quote": jl(r.quote, {}) or None,
+            "proposed_date": p.launch_date if p and p.state == "DATE_PROPOSED" else None, "client_date": p.client_date if p else "",
+            "messages": [{"id": x.id, "sender": x.sender, "text": x.text, "ts": x.ts} for x in s.exec(
+                select(m.ProjectMessage).where(m.ProjectMessage.request_id == r.request_id).order_by(m.ProjectMessage.id))], "financing": r.financing or None, "signed_at": r.signed_at, "full_name": r.name if r.status == "QUOTE_SENT" else None,
             "events": [{"ts": e.ts, "text": e.text} for e in s.exec(select(m.RequestEvent).where(
                 m.RequestEvent.request_id == r.request_id, m.RequestEvent.public == True).order_by(m.RequestEvent.ts))],  # noqa: E712
             "chat": [{"id": c.id, "sender": c.sender, "text": c.text, "ts": c.ts, "file": bool(c.file_id)} for c in s.exec(

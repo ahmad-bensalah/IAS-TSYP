@@ -11,6 +11,7 @@ import { PartTag } from "../../parts/PartIcon";
 import { Button, Chip, cx, Drawer, Empty, ErrorState, Field, Input, PageHeader, Reasons, Select, Tabs, useToast } from "../../ui";
 import { CardHeader, ListRow, StatStrip } from "../../ui/dash";
 import MapView from "../../ui/MapView";
+import { nowMs } from "../../lib/clock";
 
 const STATUS: Record<string, [string, "risk" | "brand" | "ok" | "blocked" | "neutral"]> = {
   SUBMITTED: ["New", "risk"], SURVEY_SCHEDULED: ["Visit planned", "brand"], CHATBOT: ["Assistant", "brand"], INFO_COMPLETE: ["Info complete", "brand"],
@@ -80,7 +81,7 @@ export function RequestsInbox() {
   const [tab, setTab] = useState("new");
   const [open, setOpen] = useState<string | null>(null);
   const [eng, setEng] = useState("");
-  const [when, setWhen] = useState(`${isoDay(new Date(Date.now() + 864e5))}T09:30`);
+  const [when, setWhen] = useState(`${isoDay(new Date(nowMs() + 864e5))}T09:30`);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<ApiError | null>(null);

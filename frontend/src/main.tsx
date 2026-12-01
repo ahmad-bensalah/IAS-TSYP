@@ -7,9 +7,11 @@ import { LiveProvider } from "./lib/live";
 import Account from "./pages/account/Account";
 import Admin from "./pages/admin/Admin";
 import Users from "./pages/admin/Users";
+import Scenario from "./pages/admin/Scenario";
 import Finance from "./pages/finance/Finance";
 import Mission from "./pages/crew/Mission";
 import Login from "./pages/Login";
+import DeliveryNote from "./pages/DeliveryNote";
 import ArchivePage from "./pages/pm/Archive";
 import Dispatch from "./pages/pm/Dispatch";
 import LiveMap from "./pages/pm/LiveMap";
@@ -60,6 +62,7 @@ function App() {
         <Route path="/track" element={<TrackLookup />} />
         <Route path="/track/:code" element={<TrackPage />} />
         <Route path="/" element={<Root />} />
+        <Route path="/delivery/:number" element={<Guard roles={["pm", "crew", "wh1", "wh2"]}><DeliveryNote /></Guard>} />
         <Route path="/warehouse/label/:cartId" element={<Guard roles={["wh1", "wh2"]}><Label /></Guard>} />
         <Route element={<Guard roles={["pm", "wh1", "wh2", "purchasing", "crew", "commercial", "hr", "tech_eng", "tech_mgr", "admin", "finance"]}><AppShell /></Guard>}>
           <Route path="/pm" element={<Guard roles={["pm"]}><Today /></Guard>} />
@@ -76,6 +79,7 @@ function App() {
           <Route path="/account" element={<Account />} />
           <Route path="/finance" element={<Guard roles={["finance"]}><Finance /></Guard>} />
           <Route path="/admin/users" element={<Guard roles={["admin"]}><Users /></Guard>} />
+          <Route path="/admin/scenario" element={<Guard roles={["admin"]}><Scenario /></Guard>} />
           <Route path="/admin/settings" element={<Guard roles={["admin"]}><Admin /></Guard>} />
           <Route path="/warehouse" element={<Guard roles={["wh1", "wh2"]}><PickQueue /></Guard>} />
           <Route path="/warehouse/count" element={<Guard roles={["wh1", "wh2"]}><Count /></Guard>} />

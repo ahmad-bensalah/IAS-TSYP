@@ -47,8 +47,9 @@ def fresh_db():
     for suffix in ("-wal", "-shm"):
         (TMP / f"test.db{suffix}").unlink(missing_ok=True)
     shutil.copy(TEMPLATE, TMP / "test.db")
-    from app.routers import auth, crew
+    from app.routers import auth, crew, requests
     auth._hits.clear()
+    requests._hits.clear()
     from app.services import hardware
     crew._gate.clear()
     hardware.shelf_state.update({"w1": {}, "w2": {}})

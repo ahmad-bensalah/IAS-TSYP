@@ -1,6 +1,7 @@
 // Formats from MASTER.md: "Tue 2 Dec", 24-hour time, space as thousands separator, units always.
 // French when the interface is in French ("mar. 2 déc.", decimal comma).
 import { getLang } from "./i18n";
+import { nowMs } from "./clock";
 
 const EN_D = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const EN_M = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -39,7 +40,7 @@ export function num(n?: number | null, digits = 0) {
 export const tnd = (n?: number | null) => `${num(n)} TND`;
 export function ago(v?: string | Date | null) {
   if (!v) return "—";
-  const s = (Date.now() - toDate(v).getTime()) / 1000;
+  const s = (nowMs() - toDate(v).getTime()) / 1000;
   const f = fr();
   if (s < 60) return f ? "à l'instant" : "just now";
   if (s < 3600) return f ? `il y a ${Math.floor(s / 60)} min` : `${Math.floor(s / 60)} min ago`;

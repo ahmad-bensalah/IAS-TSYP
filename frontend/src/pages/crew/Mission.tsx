@@ -14,6 +14,7 @@ import { PartTag } from "../../parts/PartIcon";
 import { VehicleImage } from "../../parts/PartImage";
 import { Track } from "../../ui/dash";
 import { Avatar, BoxSwatch, Button, cx, Dialog, Empty, ErrorState, Field, Input, Stepper, useToast } from "../../ui";
+import { now, nowMs } from "../../lib/clock";
 
 const SEEN = "gpc.consent.seen";
 
@@ -48,6 +49,21 @@ function Consent({ onDone }: { onDone: () => void }) {
   );
 }
 
+/** Delivery note check on site: the materials listed are unloaded; the person receiving them gives their name. */
+function DeliveryForm({ bl, busy, onSend }: { bl: any; busy: boolean; onSend: (name: string) => void }) {
+  const [name, setName] = useState("");
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="font-semibold">{`Delivery note ${bl.number}`}</p>
+      <ul className="text-sm rounded-lg bg-paper p-3 grid grid-cols-2 gap-x-3 gap-y-1">{bl.lines.map((l: any) => (
+        <li key={l.sku} className="flex justify-between gap-2"><span className="mono">{l.sku}</span><span className="tabular-nums">× {l.qty}</span></li>))}</ul>
+      <Field label="Received by (name of the person on site)" htmlFor="rcv"><Input id="rcv" value={name} onChange={(e) => setName(e.target.value)} className="h-12" /></Field>
+      <Button size="xl" variant="success" className="rounded-full font-semibold" loading={busy} disabled={name.trim().length < 3} onClick={() => onSend(name)}>Confirm delivery</Button>
+      <a href={`/delivery/${bl.number}`} target="_blank" rel="noreferrer" className="text-sm text-brand underline text-center">Open the delivery note</a>
+    </div>
+  );
+}
+
 const CHECKS: [string, string][] = [["polarity", "DC polarity correct"], ["earthing", "Frames and rails earthed"],
   ["labels", "Warning labels fixed"], ["inverter_on", "Inverter running on the grid"]];
 
@@ -76,8 +92,8 @@ function TestsForm({ last, busy, onSend }: { last: any; busy: boolean; onSend: (
 
 /** Before photo within N minutes of arrival (traceability); after that it is still taken but reported. */
 function PhotoDeadline({ arrived, limit }: { arrived: string; limit: number }) {
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  const [now, setNow] = useState(nowMs());
+  useEffect(() => { const t = setInterval(() => setNow(nowMs()), 1000); return () => clearInterval(t); }, []);
   const left = Math.round((new Date(arrived).getTime() + limit * 60000 - now) / 1000);
   const mm = String(Math.floor(Math.abs(left) / 60)).padStart(2, "0"), ss = String(Math.abs(left) % 60).padStart(2, "0");
   return left >= 0
@@ -88,7 +104,7 @@ function PhotoDeadline({ arrived, limit }: { arrived: string; limit: number }) {
 function Elapsed({ since }: { since: string }) {
   const [, tick] = useState(0);
   useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 1000); return () => clearInterval(t); }, []);
-  const s = Math.max(0, Math.floor((Date.now() - new Date(since).getTime()) / 1000));
+  const s = Math.max(0, Math.floor((nowMs() - new Date(since).getTime()) / 1000));
   return <span className="mono text-xl">{String(Math.floor(s / 3600)).padStart(2, "0")}:{String(Math.floor((s % 3600) / 60)).padStart(2, "0")}:{String(s % 60).padStart(2, "0")}</span>;
 }
 
@@ -138,6 +154,7 @@ export default function Mission() {
     { label: "Departure", done: !!m.departed_at, detail: m.departed_at && time(m.departed_at) },
     { label: "Arrival on site", done: !!m.arrived_at, detail: m.arrived_at && time(m.arrived_at) },
     { label: "Before photo", done: !!m.photos.before },
+    { label: "Delivery confirmed", done: !m.delivery || !!m.delivery.confirmed_at, detail: m.delivery?.confirmed_at ? m.delivery.number : undefined },
     { label: "Install timer", done: !!m.install_finished_at, detail: m.install_started_at && `${time(m.install_started_at)}–${m.install_finished_at ? time(m.install_finished_at) : "running"}` },
     { label: "After photo", done: !!m.photos.after },
     { label: "Electrical tests", done: !!m.tests?.ok, detail: m.tests && !m.tests.ok ? "failed, fix and test again" : undefined },
@@ -159,6 +176,8 @@ export default function Mission() {
   else if (m.state === "LOADED") action = <Button size="xl" variant="success" className="rounded-full font-semibold" loading={busy === "arrive"} icon={<MapPin size={20} aria-hidden />} onClick={arrive}>I have arrived</Button>;
   else if (m.state === "ON_SITE" && !m.photos.before) action = <div className="flex flex-col gap-3">
     <PhotoDeadline arrived={m.arrived_at} limit={m.before_photo_max_min} /><PhotoBtn kind="before" /></div>;
+  else if (m.state === "ON_SITE" && m.delivery && !m.delivery.confirmed_at) action = <DeliveryForm bl={m.delivery} busy={busy === "dl"}
+    onSend={(received_by) => step("dl", () => api(`${base}/delivery`, { body: { received_by } }), "Delivery confirmed")} />;
   else if (m.state === "ON_SITE" && !m.install_started_at) action = <Button size="xl" variant="success" className="rounded-full font-semibold" icon={<Timer size={20} aria-hidden />} loading={busy === "ts"} onClick={() => step("ts", () => api(`${base}/timer/start`, { body: {} }), "Install timer started")}>Start install timer</Button>;
   else if (m.state === "ON_SITE" && !m.install_finished_at)
     action = <div className="flex flex-col gap-3"><p className="text-center">Installing for <Elapsed since={m.install_started_at} /> <span className="text-sm text-muted">(standard {m.install_hours} h)</span></p>
@@ -178,7 +197,7 @@ export default function Mission() {
         <div className="flex items-center gap-3">
           <span className="rounded-full bg-white"><Avatar name={user!.name} size={44} /></span>
           <div className="min-w-0"><p className="text-lg font-semibold leading-tight">Hi, {first}</p>
-            <p className="text-sm text-white/80">{day(new Date())} · trip <span className="mono">{m.trip_id}</span></p></div>
+            <p className="text-sm text-white/80">{day(now())} · trip <span className="mono">{m.trip_id}</span></p></div>
         </div>
         <div className="mt-4 flex flex-wrap gap-2 text-sm">
           <span className="rounded-full bg-white/15 px-3 py-1">{user!.is_driver ? "Driver" : "Installer"}</span>

@@ -94,6 +94,12 @@ function png() {
   await page.getByRole("button", { name: "Propose launch date" }).first().click();
   await page.getByRole("button", { name: "Propose date", exact: true }).click();
   await page.waitForTimeout(800);
+  await page.waitForTimeout(600);
+  await page.getByRole("button", { name: "Accept", exact: true }).click();
+  ok(await seen(page.getByText(/client has not accepted the proposed date/)), "the manager cannot accept before the client agrees on the date");
+  await page.keyboard.press("Escape");
+  await api("POST", `/public/requests/${code}/date`, null, { accept: true });
+  await page.reload({ waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Accept", exact: true }).click();
   await page.waitForTimeout(800);
   await page.getByRole("button", { name: "Send to warehouses" }).click();
@@ -169,6 +175,9 @@ function png() {
   await page.getByRole("button", { name: "I have arrived" }).click();
   await page.waitForTimeout(800);
   await page.locator("input[type=file]").setInputFiles({ name: "before.png", mimeType: "image/png", buffer: png() });
+  await page.waitForTimeout(800);
+  await page.locator("#rcv").fill("E2E Client Sakiet");
+  await page.getByRole("button", { name: "Confirm delivery" }).click();
   await page.waitForTimeout(800);
   await page.getByRole("button", { name: "Start install timer" }).click();
   await page.waitForTimeout(600);

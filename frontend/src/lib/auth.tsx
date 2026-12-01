@@ -1,5 +1,8 @@
 import { createContext, ReactNode, useContext, useEffect, useState } from "react";
 import { api, getToken, setToken } from "./api";
+import { setBusinessOffsetDays } from "./clock";
+
+const syncClock = () => api<{ offset_days: number }>("/clock").then((c) => setBusinessOffsetDays(c.offset_days)).catch(() => {});
 
 export type Role = "pm" | "wh1" | "wh2" | "purchasing" | "commercial" | "hr" | "crew" | "tech_eng" | "tech_mgr" | "admin" | "finance";
 export interface User { employee_id: string; name: string; role: string; app_role: Role; is_driver: boolean;
@@ -15,13 +18,14 @@ export const HOME: Record<Role, string> = { pm: "/pm", wh1: "/warehouse", wh2: "
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(!!getToken());
-  const refresh = async () => { setUser(await api<User>("/auth/me")); };
+  const refresh = async () => { const u = await api<User>("/auth/me"); await syncClock(); setUser(u); };
   useEffect(() => {
     if (getToken()) refresh().catch(() => setToken(null)).finally(() => setLoading(false));
   }, []);
   const login = async (email: string, password: string) => {
     const r = await api<{ token: string; user: User }>("/auth/login", { body: { email, password } });
     setToken(r.token);
+    await syncClock();
     setUser(r.user);
     return r.user;
   };

@@ -96,6 +96,10 @@ def test_full_happy_path(client):
     up = lambda kind: client.post(f"/api/crew/missions/{did}/photo", headers=crew_h, data={"kind": kind},  # noqa: E731
                                   files={"file": ("x.png", png_bytes(), "image/png")})
     assert up("before").status_code == 200
+    assert client.post(f"/api/crew/missions/{did}/timer/start", headers=crew_h).status_code == 409  # delivery first
+    m = client.post(f"/api/crew/missions/{did}/delivery", headers=crew_h, json={"received_by": "Client on site"}).json()
+    assert m["delivery"]["number"].startswith("BL-") and m["delivery"]["received_by"] == "Client on site"
+    assert client.get(f"/api/delivery-notes/{m['delivery']['number']}", headers=login(client, "E03")).json()["client_name"] is None  # warehouse: no client data
     assert client.post(f"/api/crew/missions/{did}/timer/start", headers=crew_h).status_code == 200
     assert up("after").status_code == 200
     assert client.post(f"/api/crew/missions/{did}/timer/stop", headers=crew_h).status_code == 200

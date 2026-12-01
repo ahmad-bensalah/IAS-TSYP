@@ -535,6 +535,22 @@ def request_times(s: Session):
                     n.read, n.read_at = True, n.ts + timedelta(minutes=rng.randint(5, 120))
 
 
+def scenario_start(s: Session):
+    """Starting situation of the regional scenario: one completed installation in Mahdia (with its trip)."""
+    from app.engines.m3_dispatch import W1, road_km
+    if s.exec(select(m.Project).where(m.Project.town == "Mahdia", m.Project.state.in_(["AFTER_SALES", "ARCHIVED"]))).first():  # type: ignore[attr-defined]
+        return
+    p = s.exec(select(m.Project).where(m.Project.state == "AFTER_SALES", m.Project.town == "Sfax ville").order_by(m.Project.project_id)).first()
+    if not p:
+        return
+    p.town, p.lat, p.lon = "Mahdia", 35.5047, 11.0622
+    p.est_road_km_from_W1 = round(road_km(W1, (p.lat, p.lon)), 1)
+    c = s.get(m.Client, p.client_id)
+    c.town, c.lat, c.lon = p.town, p.lat, p.lon
+    for d in s.exec(select(m.Dispatch).where(m.Dispatch.project_id == p.project_id)).all():
+        d.km = round(2 * p.est_road_km_from_W1, 1)
+
+
 def payment_history(s: Session):
     """Validated payments behind every project's paid percentage: deposit at the start, balance at the final check."""
     for p in s.exec(select(m.Project)).all():
@@ -597,6 +613,7 @@ def run(s: Session):
     seed_requests(s, active)
     s.flush()
     request_times(s)
+    scenario_start(s)
     admin_history(s)
     payment_history(s)
     s.commit()

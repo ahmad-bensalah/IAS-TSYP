@@ -30,6 +30,8 @@ Sign in with a work email and password. The email shows the role:
 | `.purchasing` | Purchasing |
 | `.tech` | Technical engineer (site visits) |
 | `.techmgr` | Technical manager (kit approval) |
+| `.finance` | Finance (validates payments) |
+| `.admin` | Administrator (users, settings, scenario) |
 | `.crew` | Field crew (phone) |
 
 Every email and its password are in `data/accounts.csv`, written by `make reset` (random passwords,
@@ -39,8 +41,8 @@ Other commands:
 
 | Command | Does |
 |---|---|
-| `make test` | 41 backend tests: every transition, forbidden transitions, the engines, privacy, login, the full happy path |
-| `make e2e` | browser end-to-end tests (Playwright): project life cycle (19 checks), client requests (8), user management (8), languages (11), live notifications (7); needs `make demo` running and a fresh database |
+| `make test` | 47 backend tests: every transition, forbidden transitions, the engines, privacy, login, the full happy path |
+| `make e2e` | browser end-to-end tests (Playwright): project life cycle (21 checks), client requests (8), users (8), languages (11), live notifications (7), regional scenario (25); needs `make demo` running and a fresh database |
 | `make simulate` | the December experiment: 100 seeds, CSV and charts in `simulation/out/` |
 
 ## Languages
@@ -58,6 +60,23 @@ PROSOL Elec) → client signs online → project → **STEG / ANME file** (submi
 it) → warehouses, dispatch, gate → crew on site (departure and arrival times, before photo within 30 min of
 arrival, after photo, **electrical tests**) → **STEG reception and meter** → final check → after-sales.
 Notifications are live and open the item they are about. Quotation prices are editable constants (admin page).
+
+## Regional scenario (demo)
+
+Run `make reset`, then `make demo`. Sign in as the administrator (`…admin@gpc.com`, see `data/accounts.csv`) and open
+**Scenario**. Starting situation: completed installations in Sfax and Mahdia (A00119), A00137 with materials ready
+and no driver, A00010 in Sousse paid 50% and waiting for a regional group.
+
+1. PM: open A00010 (reason and nearby projects), plan A00137 on the Dispatch page and approve: delivery note.
+2. Admin, Scenario, event 1: Ahmed Trabelsi (Sousse) signs and pays 30%. Finance validates: stays blocked (below 50%).
+3. Event 2: Mohamed Ben Salem (Sidi Bouzid) pays 100%. Finance validates: the PM is told it is ready for planning.
+   PM proposes a date in the client conversation; the client (tracking code on the Scenario page) asks for another
+   date; the PM answers; the client accepts and asks the assistant questions.
+4. Admin: +1 week. Event 3: Sami Gharbi (Sayada) pays 100%. Finance validates: the PM gets the group proposal
+   Sousse + Sayada on the Regions page (Ahmed Trabelsi left out) and approves it: materials reserved.
+5. Continue with the usual flow (warehouses, dispatch, gate, crew, tests, STEG reception, final payment).
+
+**Reset** (Scenario page or `make reset`) returns to the starting situation and today's date.
 
 ## Client portal
 

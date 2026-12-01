@@ -14,6 +14,7 @@ import {
   BoxSwatch, Button, Chip, Dialog, Empty, ErrorState, Facts, Field, Input, Panel, Reasons, Stepper,
   useToast, WarehouseChip,
 } from "../../ui";
+import { now, nowMs } from "../../lib/clock";
 
 const MAIN_STEPS = ["NEW", "DATE_PROPOSED", "ACCEPTED", "STOCK_REQUESTED", "PARTIAL_PICKED", "MERGED", "DISPATCH_APPROVED",
   "LOADED", "ON_SITE", "INSTALLED", "DONE", "AFTER_SALES", "ARCHIVED"];
@@ -56,7 +57,7 @@ export default function ProjectDetail() {
 
   const onPrimary = () => {
     if (!primary) return;
-    if (primary.action === "propose_date") { setDate(p.launch_date ?? isoDay(new Date(Date.now() + 5 * 864e5))); setDlg("date"); }
+    if (primary.action === "propose_date") { setDate(p.launch_date ?? isoDay(new Date(nowMs() + 5 * 864e5))); setDlg("date"); }
     else if (primary.action === "final_check") setDlg("final");
     else if (primary.action === "archive") setDlg("archive");
     else if (primary.action === "approve_dispatch") nav("/pm/dispatch?day=" + (proposal?.date ?? p.launch_date));
@@ -142,6 +143,14 @@ export default function ProjectDetail() {
         <div className="flex flex-col gap-4 min-w-0">
           <AdminFile pid={p.project_id} onChange={reload} />
           <Payments pid={p.project_id} contract={p.contract_value_tnd} onChange={reload} />
+          {p.request_id && <Conversation rid={p.request_id} state={p.state} onChange={reload} />}
+          {p.delivery_notes?.length > 0 && (
+            <Panel title="Delivery notes" id="pd-bl">
+              <ul className="flex flex-col gap-2 text-sm">{p.delivery_notes.map((b: any) => (
+                <li key={b.number} className="flex items-center justify-between gap-2">
+                  <a href={`/delivery/${b.number}`} target="_blank" rel="noreferrer" className="mono text-brand hover:underline">{b.number}</a>
+                  {b.confirmed_at ? <Chip kind="ok">{`Delivered · ${b.received_by}`}</Chip> : <Chip kind="risk">Not delivered yet</Chip>}</li>))}</ul>
+            </Panel>)}
           <Panel title="Warehouse carts" id="pd-carts" bodyClass="p-0">
             {p.carts.length === 0 ? <Empty art="box" title="No carts yet." body="Carts are created when you send the card to the warehouses." /> : (
               <ul>{p.carts.map((c: any) => (
@@ -191,7 +200,7 @@ export default function ProjectDetail() {
           {p.state === "DATE_PROPOSED" ? "Delay to this date" : "Propose date"}</Button></>}>
         {actErr && <div className="mb-3"><ErrorState error={actErr} /></div>}
         <Field label="Launch date" htmlFor="ld" hint={`Client asked for ${day(p.requested_date)}.`}>
-          <Input id="ld" type="date" value={date} min={isoDay(new Date())} onChange={(e) => setDate(e.target.value)} />
+          <Input id="ld" type="date" value={date} min={isoDay(now())} onChange={(e) => setDate(e.target.value)} />
         </Field>
       </Dialog>
 
@@ -333,6 +342,49 @@ function PlanningStatus({ pid, state }: { pid: string; state: string }) {
         </dl>
       </div>
       {data.group_id && <Link to={`/pm/regions?open=${data.group_id}`} className="text-sm text-brand hover:underline mt-2 inline-block">{`Open group ${data.group_id}`}</Link>}
+    </section>
+  );
+}
+
+/** Conversation with the client (tracking page): assistant answers, messages, and the proposed date. */
+function Conversation({ rid, state, onChange }: { rid: string; state: string; onChange: () => void }) {
+  const { data, reload } = useFetch<any>(`/requests/${rid}/messages`);
+  const [text, setText] = useState("");
+  const [date, setDate] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<ApiError | null>(null);
+  useLiveRefresh(["notification", "project"], reload);
+  if (!data) return null;
+  const send = async () => {
+    setBusy(true); setErr(null);
+    try { await api(`/requests/${rid}/messages`, { body: { text, launch_date: date || null } }); setText(""); setDate(""); reload(); onChange(); }
+    catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
+  };
+  const ans: Record<string, [string, "ok" | "risk" | "brand"]> = { proposed: ["Waiting for the client", "brand"], accepted: ["Accepted by the client", "ok"], other: ["Client asks for another date", "risk"] };
+  const st = ans[data.client_date];
+  return (
+    <section id="messages" className="panel scroll-mt-20" aria-label="Client conversation">
+      <div className="flex items-center justify-between gap-2 px-5 h-12 border-b border-line">
+        <h2 className="font-semibold">Client conversation</h2>
+        {st && <Chip kind={st[1]}>{st[0]}</Chip>}
+      </div>
+      {data.proposed_date && data.client_date && <p className="px-5 pt-3 text-sm">{`Proposed date: ${day(data.proposed_date)}`}</p>}
+      <ol className="px-5 py-3 flex flex-col gap-2 max-h-80 overflow-auto">
+        {data.messages.length === 0 && <li className="text-sm text-muted">No message yet.</li>}
+        {data.messages.map((x: any) => (
+          <li key={x.id} className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${x.sender === "pm" ? "self-end bg-brand text-white" : x.sender === "assistant" ? "bg-ok-bg" : "bg-paper"}`}>
+            <span className="block text-xs opacity-70">{x.sender === "client" ? data.client_name : x.sender === "assistant" ? "GPCOps assistant" : "GPC"} · {dayTime(x.ts)}</span>
+            <span data-i18n={x.sender === "assistant" ? undefined : "off"}>{x.text}</span></li>))}
+      </ol>
+      <div className="px-5 pb-4 flex flex-col gap-2 border-t border-line pt-3">
+        {err && <ErrorState error={err} />}
+        <Input aria-label="Message to the client" placeholder="Write to the client" value={text} onChange={(e) => setText(e.target.value)} />
+        <div className="flex flex-wrap items-end gap-2">
+          {["NEW", "DATE_PROPOSED"].includes(state) && <Field label="Propose a date (optional)" htmlFor="cd">
+            <Input id="cd" type="date" value={date} min={isoDay(now())} onChange={(e) => setDate(e.target.value)} /></Field>}
+          <Button variant="primary" className="ml-auto" loading={busy} disabled={!text.trim() && !date} onClick={send}>Send</Button>
+        </div>
+      </div>
     </section>
   );
 }

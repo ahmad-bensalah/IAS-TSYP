@@ -140,14 +140,21 @@ def _propose_date(s, p, user, kw):
     d = kw.get("launch_date")
     if not isinstance(d, date):
         raise TransitionError("Pick a launch date.", status=422)
-    if d < date.today():
+    if d < m.today():
         raise TransitionError("Launch date is in the past. Pick today or later.", status=422)
     delayed = p.state == "DATE_PROPOSED"
     p.launch_date, p.idle_alerts_sent = d, 0
+    r = s.exec(select(m.InstallRequest).where(m.InstallRequest.project_id == p.project_id)).first()
+    if r:  # the client confirms the date on the tracking page
+        p.client_date = "proposed"
+        from .services.requests_flow import event
+        event(s, r, f"We propose to install your system on {d.isoformat()}. Accept the date or propose another one below.", user.employee_id)
     return ("Delayed to " if delayed else "Launch date proposed: ") + d.isoformat()
 
 
 def _accept(s, p, user, kw):
+    if p.client_date in ("proposed", "other"):
+        raise TransitionError("The client has not accepted the proposed date yet. Wait for the answer or propose another date.")
     r = compat(s, p)
     if not r.ok:
         raise TransitionError("Kit is not compatible. Fix the materials before accepting.", r.reasons)
@@ -202,11 +209,16 @@ def _approve_dispatch(s, p, user, kw):
         raise TransitionError("The proposal has no driver.")
     dsp.status = "approved"
     veh = s.get(m.Vehicle, dsp.vehicle_id)
+    import json as _json
+    n = len(s.exec(select(m.DeliveryNote)).all()) + 1
+    bl = m.DeliveryNote(number=f"BL-{dsp.date:%Y}-{n:04d}", project_id=p.project_id, dispatch_id=dsp.id, created_by=user.employee_id,
+                        lines=_json.dumps(project_lines(s, p.project_id)), box_color=p.box_color)
+    s.add(bl)
     names = ", ".join(s.get(m.Employee, c.employee_id).name + (" (driver)" if c.is_driver else "") for c in crew)
     for c in crew:
         notify(s, f"New mission {dsp.date:%a %d %b}", f"Project {p.project_id}, vehicle {veh.plate_fake}",
                to_user=c.employee_id, project_id=p.project_id, link="/crew")
-    return f"Vehicle {veh.plate_fake} ({veh.model}), crew: {names}, trip {dsp.trip_id}"
+    return f"Vehicle {veh.plate_fake} ({veh.model}), crew: {names}, trip {dsp.trip_id}. Delivery note {bl.number}"
 
 
 def _load(s, p, user, kw):
@@ -279,7 +291,7 @@ def _final_check(s, p, user, kw):
     if dsp:
         dsp.status = "done"
     months = int(constants.get_all(s)["warranty_months"])
-    t = date.today()
+    t = m.today()
     y, mo = divmod(t.month - 1 + months, 12)
     p.warranty_end = date(t.year + y, mo + 1, min(t.day, 28))
     return f"Final check passed. Payments complete (validated by finance). Warranty until {p.warranty_end}"
@@ -290,7 +302,7 @@ def _after_sales(s, p, user, kw):
 
 
 def _archive(s, p, user, kw):
-    if p.warranty_end and p.warranty_end > date.today() and not (settings.demo_mode and kw.get("demo_override")):
+    if p.warranty_end and p.warranty_end > m.today() and not (settings.demo_mode and kw.get("demo_override")):
         raise TransitionError(f"Warranty runs until {p.warranty_end}. The card stays in after-sales until then.")
     return "Archived" + (" (manager override, warranty still running)" if kw.get("demo_override") else "")
 
@@ -301,7 +313,7 @@ def _incident(s, p, user, kw):
         raise TransitionError("Say what happened (incident type).", status=422)
     n = len(s.exec(select(m.Incident).where(m.Incident.incident_id.startswith("TK"))).all()) + 1
     tid = f"TK{n:03d}"
-    s.add(m.Incident(incident_id=tid, project_id=p.project_id, date=date.today(), type=typ,
+    s.add(m.Incident(incident_id=tid, project_id=p.project_id, date=m.today(), type=typ,
                      description=kw.get("description", ""), status="open", raised_by=user.employee_id,
                      is_simulated=False))
     dsp = active_dispatch(s, p.project_id)

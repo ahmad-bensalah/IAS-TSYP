@@ -1,7 +1,7 @@
 """Client portal (public, by tracking code) and request handling (manager, technical engineer, technical manager)."""
 import time
 from collections import defaultdict, deque
-from datetime import datetime
+from datetime import date, datetime
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
@@ -99,6 +99,33 @@ def decline_quote(code: str, body: DeclineIn, s: Session = Depends(get_session))
     return flow.client_view(s, r)
 
 
+class MessageIn(BaseModel):
+    text: str = Field(min_length=1, max_length=1000)
+
+
+@router.post("/public/requests/{code}/messages", dependencies=[Depends(public_limit)])
+def client_message(code: str, body: MessageIn, s: Session = Depends(get_session)):
+    from ..services import conversation
+    r = by_code(s, code)
+    conversation.client_says(s, r, body.text)
+    s.commit()
+    return flow.client_view(s, r)
+
+
+class DateAnswerIn(BaseModel):
+    accept: bool
+    text: str = Field("", max_length=1000)
+
+
+@router.post("/public/requests/{code}/date", dependencies=[Depends(public_limit)])
+def client_date(code: str, body: DateAnswerIn, s: Session = Depends(get_session)):
+    from ..services import conversation
+    r = by_code(s, code)
+    conversation.client_date(s, r, body.accept, body.text)
+    s.commit()
+    return flow.client_view(s, r)
+
+
 # ---------------------------------------------------------------- staff
 STAFF = Depends(require("pm", "tech_mgr"))
 
@@ -129,6 +156,31 @@ def get_request(rid: str, user: m.Employee = Depends(require("pm", "tech_mgr", "
     if user.app_role == "tech_eng" and r.engineer_id != user.employee_id:
         raise HTTPException(404, "Request not found.")
     return flow.staff_view(s, r)
+
+
+@router.get("/requests/{rid}/messages", dependencies=[STAFF])
+def staff_thread(rid: str, s: Session = Depends(get_session)):
+    from ..services import conversation
+    r = by_id(s, rid)
+    p = s.get(m.Project, r.project_id) if r.project_id else None
+    return {"request_id": r.request_id, "client_name": r.name, "messages": conversation.thread(s, r),
+            "proposed_date": p.launch_date if p else None, "client_date": p.client_date if p else "", "state": p.state if p else r.status}
+
+
+class StaffMessageIn(BaseModel):
+    text: str = Field("", max_length=1000)
+    launch_date: date | None = None
+
+
+@router.post("/requests/{rid}/messages")
+def staff_message(rid: str, body: StaffMessageIn, user: m.Employee = Depends(require("pm")), s: Session = Depends(get_session)):
+    from ..services import conversation
+    r = by_id(s, rid)
+    if not body.text.strip() and not body.launch_date:
+        raise HTTPException(422, "Write a message or propose a date.")
+    conversation.staff_says(s, r, user, body.text, body.launch_date)
+    s.commit()
+    return staff_thread(rid, s)
 
 
 class AcceptIn(BaseModel):

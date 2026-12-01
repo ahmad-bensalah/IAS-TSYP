@@ -8,6 +8,7 @@ import { api } from "../lib/api";
 import { Role, useAuth } from "../lib/auth";
 import { ROLE_LABEL } from "../lib/domain";
 import { LangSwitch } from "../lib/i18n";
+import { businessOffsetDays, setBusinessOffsetDays } from "../lib/clock";
 import { ago, dayTime } from "../lib/format";
 import { useLive, useLiveRefresh } from "../lib/live";
 import { useFetch } from "../lib/useFetch";
@@ -41,7 +42,8 @@ export const NAV: Record<Role, NavItem[]> = {
   tech_eng: [{ to: "/visits", label: "Site visits", icon: I(HardHat), end: true }],
   tech_mgr: [{ to: "/reviews", label: "Technical reviews", icon: I(ShieldCheck), end: true }],
   admin: [{ to: "/admin/users", label: "Users", icon: I(UsersIcon), end: true },
-    { to: "/admin/settings", label: "Settings", icon: I(Settings2) }],
+    { to: "/admin/settings", label: "Settings", icon: I(Settings2) },
+    { to: "/admin/scenario", label: "Scenario", icon: I(Route) }],
   finance: [{ to: "/finance", label: "Payments", icon: I(Gauge), end: true }],
 };
 
@@ -61,9 +63,11 @@ function WarehouseMark({ role }: { role: Role }) {
 
 export default function AppShell() {
   const { user, logout } = useAuth();
-  const { connected } = useLive();
+  const { connected, on } = useLive();
   const nav = useNavigate();
   const [palette, setPalette] = useState(false);
+  // the administrator moved the business date or reset the scenario: every open screen follows
+  useEffect(() => on("clock", (msg) => { setBusinessOffsetDays(msg.offset_days); window.location.reload(); }), []);
   const items = NAV[user!.app_role];
   const crew = user!.app_role === "crew";
   useEffect(() => {
@@ -119,6 +123,8 @@ export default function AppShell() {
               <span className={cx("w-2 h-2 rounded-full", connected ? "bg-ok" : "bg-line-strong")} aria-hidden />
               {connected ? "Live" : "Offline"}
             </span>
+            {user!.app_role === "admin" && businessOffsetDays() !== 0 &&
+              <span className="hidden md:inline text-sm rounded-lg bg-risk-bg text-risk px-2 py-1">{`Business date +${businessOffsetDays()} d`}</span>}
             <LangSwitch />
             <Notifications />
             {crew && <Button variant="ghost" className="md:hidden" onClick={() => nav("/account")}>Account</Button>}

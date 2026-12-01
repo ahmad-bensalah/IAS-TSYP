@@ -146,7 +146,7 @@ export function TrackPage() {
   const [err, setErr] = useState<ApiError | null>(null);
   const isNew = new URLSearchParams(location.search).get("new");
   const load = () => api(`/public/requests/${code}`).then(setV).catch(setErr);
-  useEffect(() => { load(); const t = setInterval(load, 8000); return () => clearInterval(t); }, [code]);
+  useEffect(() => { load(); const t = setInterval(load, 4000); return () => clearInterval(t); }, [code]);
   if (err) return <PortalShell><ErrorState error={err} /></PortalShell>;
   if (!v) return <PortalShell><div className="skeleton h-80" /></PortalShell>;
   const next = MILESTONES.find((x) => x.at > v.progress);
@@ -178,6 +178,7 @@ export function TrackPage() {
           </section>
           {v.quote && v.status === "QUOTE_SENT" && <QuoteCard code={code} v={v} onUpdate={setV} />}
           {v.quote && v.signed_at && <QuoteSummary v={v} />}
+          {v.status !== "CHATBOT" && v.status !== "REJECTED" && <Messages code={code} v={v} onUpdate={setV} />}
           <section className="panel rounded-2xl p-6" aria-label="Updates">
             <h2 className="font-semibold mb-3">Updates</h2>
             <ol className="flex flex-col gap-3">{[...v.events].reverse().map((e: any, i: number) => (
@@ -304,6 +305,52 @@ function QuoteSummary({ v }: { v: any }) {
         <div><p className="text-muted">Savings per year</p><p className="font-semibold tabular-nums">{num(q.savings_tnd_year)} TND</p></div>
         <div><p className="text-muted">Payback</p><p className="font-semibold tabular-nums">{`${num(o.payback_years, 1)} years`}</p></div>
       </div>
+    </section>
+  );
+}
+
+/** Proposed installation date (accept or ask for another) and messages with GPC; the assistant answers first. */
+function Messages({ code, v, onUpdate }: { code: string; v: any; onUpdate: (x: any) => void }) {
+  const [text, setText] = useState("");
+  const [other, setOther] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<ApiError | null>(null);
+  const end = useRef<HTMLLIElement>(null);
+  useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [v.messages.length]);
+  const post = async (path: string, body: any) => {
+    setBusy(true); setErr(null);
+    try { onUpdate(await api(`/public/requests/${code}/${path}`, { body })); setText(""); setOther(false); } catch (x) { setErr(x as ApiError); } finally { setBusy(false); }
+  };
+  return (
+    <section className="panel rounded-2xl p-6" aria-label="Messages">
+      {v.proposed_date && v.client_date === "proposed" && (
+        <div className="rounded-xl bg-brand-tint p-4 mb-5">
+          <p className="text-sm text-muted">Proposed installation date</p>
+          <p className="text-xl font-semibold">{dayTime(v.proposed_date).split(",")[0]}</p>
+          {!other ? <div className="flex flex-wrap gap-3 mt-3">
+            <Button variant="success" loading={busy} icon={<Check size={16} aria-hidden />} onClick={() => post("date", { accept: true })}>Accept this date</Button>
+            <Button onClick={() => setOther(true)}>Propose another date</Button></div>
+            : <div className="flex flex-col gap-2 mt-3">
+              <Field label="Which day and time suit you?" htmlFor="od"><Input id="od" value={text} onChange={(e) => setText(e.target.value)} placeholder="Tuesday afternoon" /></Field>
+              <div className="flex gap-2 justify-end"><Button onClick={() => setOther(false)}>Back</Button>
+                <Button variant="primary" loading={busy} disabled={text.trim().length < 3} onClick={() => post("date", { accept: false, text })}>Send</Button></div></div>}
+        </div>)}
+      {v.client_date === "accepted" && v.launch_date && <p className="mb-4 text-ok font-medium">{`Installation date confirmed: ${dayTime(v.launch_date).split(",")[0]}`}</p>}
+      {v.client_date === "other" && <p className="mb-4 text-muted">Your request for another date was sent. We answer here.</p>}
+      <h2 className="font-semibold mb-3">Messages</h2>
+      <ol className="flex flex-col gap-2 max-h-80 overflow-auto">
+        {v.messages.length === 0 && <li className="text-sm text-muted">Ask us anything about your installation: the steps, documents, timing or your status.</li>}
+        {v.messages.map((x: any) => (
+          <li key={x.id} className={cx("max-w-[85%] rounded-2xl px-4 py-2.5 text-sm", x.sender === "client" ? "bg-brand text-white self-end rounded-br-md" : "bg-paper self-start rounded-bl-md")}>
+            <span className="block text-xs opacity-70">{x.sender === "client" ? "You" : x.sender === "assistant" ? "GPCOps assistant" : "GPC advisor"} · {dayTime(x.ts)}</span>
+            {x.sender === "client" ? <span data-i18n="off">{x.text}</span> : x.sender === "pm" ? <span data-i18n="off">{x.text}</span> : x.text}</li>))}
+        <li ref={end} aria-hidden />
+      </ol>
+      {err && <div className="mt-3"><ErrorState error={err} /></div>}
+      {!other && <form className="flex gap-2 mt-3" onSubmit={(e) => { e.preventDefault(); if (text.trim()) post("messages", { text }); }}>
+        <Input aria-label="Your message" placeholder="Type your message…" value={text} onChange={(e) => setText(e.target.value)} className="h-11" />
+        <Button type="submit" variant="primary" loading={busy} disabled={!text.trim()} icon={<Send size={16} aria-hidden />} aria-label="Send" />
+      </form>}
     </section>
   );
 }

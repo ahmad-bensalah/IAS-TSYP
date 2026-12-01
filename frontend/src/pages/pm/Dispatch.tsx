@@ -11,10 +11,11 @@ import { useFetch } from "../../lib/useFetch";
 import { VehicleImage } from "../../parts/PartImage";
 import { Avatar, Button, Chip, cx, Dialog, Drawer, Empty, ErrorState, Field, PageHeader, Reasons, Select, useToast } from "../../ui";
 import { CardHeader, StatStrip, Track } from "../../ui/dash";
+import { now, nowMs } from "../../lib/clock";
 
 const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 function monday(d: Date) { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
-function nextWeekday() { const d = new Date(Date.now() + 864e5); while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1); return isoDay(d); }
+function nextWeekday() { const d = new Date(nowMs() + 864e5); while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1); return isoDay(d); }
 
 function groupTrips(trips: any[]) {
   const g: Record<string, any[]> = {};
@@ -97,7 +98,7 @@ export default function Dispatch() {
             <button key={w.day} onClick={() => { setPlan(null); setSp({ day: w.day }); }} aria-pressed={w.day === dayStr}
               className={cx("text-left bg-surface min-h-[120px] p-2.5 flex flex-col gap-1.5 cursor-pointer hover:bg-paper", w.day === dayStr && "bg-brand-tint/0 shadow-[inset_0_0_0_2px_var(--brand)]", i > 4 && "bg-paper")}>
               <span className="flex items-baseline justify-between"><span className="text-xs text-muted">{DOW[i]}</span>
-                <span className={cx("text-sm font-semibold w-7 h-7 grid place-items-center rounded-full", w.day === isoDay(new Date()) && "bg-brand text-white")}>{+w.day.slice(8)}</span></span>
+                <span className={cx("text-sm font-semibold w-7 h-7 grid place-items-center rounded-full", w.day === isoDay(now()) && "bg-brand text-white")}>{+w.day.slice(8)}</span></span>
               {w.trips.slice(0, 3).map((t) => (
                 <span key={t.id} className={cx("text-xs rounded px-1.5 py-1 border truncate mono",
                   t.proposed ? "bg-risk-bg border-risk text-risk" : t.legs.every((l) => l.status === "done") ? "bg-ok-bg border-ok text-ok" : "bg-brand-tint border-brand text-brand")}>

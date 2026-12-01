@@ -2,7 +2,7 @@
 
 Every row created by a seed script has is_simulated=True (shown as "Simulated data" in the UI).
 """
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Optional
 
 from pydantic import NaiveDatetime
@@ -10,9 +10,25 @@ from pydantic import NaiveDatetime
 from sqlmodel import Field, SQLModel
 
 
+_OFFSET = timedelta(0)  # business date = wall clock + offset (scenario page, administrator only)
+
+
+def set_offset_days(days: int):
+    global _OFFSET
+    _OFFSET = timedelta(days=days)
+
+
+def offset_days() -> int:
+    return _OFFSET.days
+
+
 def utcnow() -> datetime:
-    """Local wall-clock time (the demo runs on one laptop in Sfax)."""
-    return datetime.now().replace(microsecond=0)
+    """Business time: local wall-clock time (one server in Sfax) plus the scenario offset."""
+    return (datetime.now() + _OFFSET).replace(microsecond=0)
+
+
+def today() -> date:
+    return utcnow().date()
 
 
 # ---------------------------------------------------------------- base (from CSV)
@@ -140,6 +156,7 @@ class Project(SQLModel, table=True):
     install_hours: int = 7
     contract_value_tnd: float = 0
     ready_notified: bool = False  # PM told once that this project is ready for planning
+    client_date: str = ""  # "" | proposed | accepted | other: the client's answer to the proposed launch date
     state: str = Field(default="NEW", index=True)
     progress_pct: int = 0
     box_color: Optional[str] = None  # unique colour once carts are merged
@@ -459,3 +476,35 @@ class StockReservation(SQLModel, table=True):
     qty: int
     group_id: Optional[str] = None
     created_at: NaiveDatetime = Field(default_factory=utcnow)
+
+
+class DeliveryNote(SQLModel, table=True):
+    """Bon de livraison: created when the trip is approved, confirmed by the crew on site with the receiver's name."""
+    number: str = Field(primary_key=True)  # BL-2026-0001
+    project_id: str = Field(foreign_key="project.project_id", index=True)
+    dispatch_id: int = Field(foreign_key="dispatch.id")
+    created_at: NaiveDatetime = Field(default_factory=utcnow)
+    created_by: str = ""
+    lines: str = "{}"  # {sku: qty}
+    box_color: Optional[str] = None
+    confirmed_at: Optional[NaiveDatetime] = None
+    confirmed_by: Optional[str] = None
+    received_by: str = ""  # name of the person who received the materials on site
+
+
+class ProjectMessage(SQLModel, table=True):
+    """Conversation between the client (tracking page) and GPC (PM, or the assistant) about one request / project."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    request_id: str = Field(foreign_key="installrequest.request_id", index=True)
+    sender: str  # client | pm | assistant
+    user_id: str = ""
+    text: str
+    ts: NaiveDatetime = Field(default_factory=utcnow)
+    read_by_staff: bool = False
+    read_by_client: bool = False
+
+
+class BusinessClock(SQLModel, table=True):
+    """Days added to the wall clock (set on the scenario page). One row."""
+    id: int = Field(default=1, primary_key=True)
+    offset_days: int = 0

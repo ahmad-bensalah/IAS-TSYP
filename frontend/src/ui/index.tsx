@@ -6,6 +6,7 @@ import {
 } from "react";
 import { ApiError } from "../lib/api";
 import { BOX_COLORS, STATE_LABEL } from "../lib/domain";
+import { nowMs } from "../lib/clock";
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 export { cx };
@@ -301,7 +302,7 @@ const ToastCtx = createContext<(t: Omit<Toast, "id">) => void>(() => {});
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<Toast[]>([]);
   const push = useCallback((t: Omit<Toast, "id">) => {
-    const id = Date.now() + Math.random();
+    const id = nowMs() + Math.random();
     setItems((x) => [...x.slice(-3), { ...t, id }]);
     setTimeout(() => setItems((x) => x.filter((i) => i.id !== id)), 6000);
   }, []);

@@ -12,7 +12,7 @@ speedup = {"factor": 30.0}  # 30x: a 45 min trip takes 90 s on screen
 
 def positions(s: Session) -> list[dict]:
     out = []
-    now = datetime.now()
+    now = m.utcnow()
     q = select(m.Dispatch).where(m.Dispatch.status == "approved", m.Dispatch.departed_at.is_not(None))
     for d in s.exec(q).all():
         p = s.get(m.Project, d.project_id)

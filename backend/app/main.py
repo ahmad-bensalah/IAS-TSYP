@@ -10,7 +10,7 @@ from sqlmodel import Session
 
 from .config import settings
 from .db import engine, init_db
-from .routers import admin, auth, crew, dispatch, finance, projects, purchasing, requests, stream, users, warehouse
+from .routers import admin, auth, crew, dispatch, finance, projects, purchasing, requests, scenario, stream, users, warehouse
 from .services import bus
 from .state_machine import TransitionError, check_idle
 
@@ -30,6 +30,11 @@ async def idle_loop():
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    from sqlmodel import Session as _S
+    from .db import engine as _e
+    from .services.scenario import load_offset
+    with _S(_e) as _s:
+        load_offset(_s)
     bus.set_loop(asyncio.get_running_loop())
     task = asyncio.create_task(idle_loop())
     yield
@@ -47,7 +52,7 @@ async def transition_error(_: Request, e: TransitionError):
     return JSONResponse({"detail": e.message, "reasons": e.reasons}, status_code=e.status)
 
 
-for r in (auth, projects, dispatch, warehouse, crew, purchasing, admin, stream, requests, users, finance):
+for r in (auth, projects, dispatch, warehouse, crew, purchasing, admin, stream, requests, users, finance, scenario):
     app.include_router(r.router)
 
 

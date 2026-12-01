@@ -11,6 +11,7 @@ import { BoxSwatch, Button, Chip, cx, Empty, ErrorState, PageHeader } from "../.
 import { AreaChart, CardHeader, ListRow, ProgressRing, StatStrip, Track } from "../../ui/dash";
 import MapView, { MapPoint } from "../../ui/MapView";
 import { useFlip } from "../../ui/useFlip";
+import { now, nowMs } from "../../lib/clock";
 
 export interface Card { project_id: string; client_name: string; town: string; state: string; progress_pct: number; kwp: number;
   launch_date: string | null; requested_date: string | null; payment_pct: number; steg_status: string; box_color: string | null;
@@ -22,7 +23,7 @@ function weekStart(d: Date) { const x = new Date(d); x.setHours(0, 0, 0, 0); x.s
 
 function attention(cards: Card[]) {
   const out: { tone: "blocked" | "risk"; title: string; sub: string; pid: string }[] = [];
-  const days = (iso: string) => Math.floor((Date.now() - new Date(iso).getTime()) / 864e5);
+  const days = (iso: string) => Math.floor((nowMs() - new Date(iso).getTime()) / 864e5);
   for (const c of cards) {
     if (c.ticket_id) out.push({ tone: "blocked", pid: c.project_id, title: `${c.project_id} · incident ${c.ticket_id}`, sub: "Re-pick in progress" });
     if (c.state === "ACCEPTED" && c.steg_status !== "approved") out.push({ tone: "blocked", pid: c.project_id, title: `${c.project_id} · STEG pending`, sub: "Cannot go to the warehouses (R11)" });
@@ -54,7 +55,7 @@ function BoardCard({ c }: { c: Card }) {
 }
 
 export default function Today() {
-  const today = isoDay(new Date());
+  const today = isoDay(now());
   const projects = useFetch<Card[]>("/projects?scope=active");
   const mapData = useFetch<any>("/map");
   const trips = useFetch<any>(`/dispatch/day/${today}`);
@@ -77,7 +78,7 @@ export default function Today() {
     .sort((a, b) => (a.launch_date! < b.launch_date! ? -1 : 1)).slice(0, 5);
 
   const weekly = useMemo(() => {
-    const start = weekStart(new Date(Date.now() - 11 * 7 * 864e5));
+    const start = weekStart(new Date(nowMs() - 11 * 7 * 864e5));
     const buckets = Array.from({ length: 12 }, (_, i) => ({ d: new Date(start.getTime() + i * 7 * 864e5), value: 0 }));
     for (const p of done.data ?? []) {
       if (!p.launch_date) continue;
@@ -108,7 +109,7 @@ export default function Today() {
 
   return (
     <div className="max-w-[1500px] flex flex-col gap-5">
-      <PageHeader title="Dashboard" context={day(new Date())}
+      <PageHeader title="Dashboard" context={day(now())}
         action={<Button variant="primary" size="lg" icon={<Plus size={17} aria-hidden />} onClick={() => nav("/pm/requests?new=1")}>New request</Button>} />
       {projects.error && <ErrorState error={projects.error} retry={projects.reload} />}
 
@@ -192,7 +193,7 @@ export default function Today() {
         </div>
         {shown.length > 9 && <Button className="self-center" onClick={() => setAllCards(!allCards)}>{allCards ? "Show fewer" : `Show all ${shown.length} cards`}</Button>}
       </section>
-      <p className="sr-only">Updated {time(new Date().toISOString())}</p>
+      <p className="sr-only">Updated {time(now().toISOString())}</p>
     </div>
   );
 }

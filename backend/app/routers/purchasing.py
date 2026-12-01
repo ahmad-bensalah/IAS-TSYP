@@ -41,7 +41,7 @@ def committed(s: Session, today: date) -> dict[str, list[tuple[date, int, str]]]
 
 
 def forecasts(s: Session):
-    today = date.today()
+    today = m.today()
     c = constants.get_all(s)
     com = committed(s, today)
     pos = s.exec(select(m.PurchaseOrder).where(m.PurchaseOrder.status == "open")).all()
@@ -65,7 +65,7 @@ def forecast(s: Session = Depends(get_session)):
 @router.get("/analytics", dependencies=[BUY])
 def analytics(s: Session = Depends(get_session)):
     items = {i.sku: i for i in s.exec(select(m.Item)).all()}
-    since = datetime.now() - timedelta(days=HISTORY_DAYS)
+    since = m.utcnow() - timedelta(days=HISTORY_DAYS)
     mv = s.exec(select(m.StockMovement).where(m.StockMovement.ts >= since)).all()
     return {"most_consumed": most_consumed(mv, items),
             "suppliers": [x.__dict__ for x in supplier_ranking(s.exec(select(m.Supplier)).all(),
@@ -87,7 +87,7 @@ def place_order(body: OrderIn, user: m.Employee = Depends(require("purchasing"))
     it = s.get(m.Item, body.sku)
     if not it:
         raise HTTPException(404, "Unknown SKU.")
-    today = date.today()
+    today = m.today()
     po = m.PurchaseOrder(supplier_id=it.supplier_id, sku=it.sku, qty=body.qty, ordered_on=today,
                          expected_on=today + timedelta(days=it.lead_time_days), is_simulated=False)
     s.add(po)
@@ -101,7 +101,7 @@ def receive(po_id: int, user: m.Employee = Depends(require("purchasing")), s: Se
     po = s.get(m.PurchaseOrder, po_id)
     if not po or po.status != "open":
         raise HTTPException(404, "Open order not found.")
-    po.status, po.received_on = "received", date.today()
+    po.status, po.received_on = "received", m.today()
     it = s.get(m.Item, po.sku)
     it.stock_qty += po.qty
     s.add(m.StockMovement(sku=po.sku, qty=po.qty, reason="purchase", ref=f"PO {po.id}"))

@@ -165,7 +165,10 @@ def detail(pid: str, s: Session = Depends(get_session)):
             "incidents": incidents, "compat": compat(s, p).as_dict(), "actions": allowed_actions(p, "pm"),
             "events": [{**e.model_dump(), "user_name": names.get(e.user_id, e.user_id)} for e in events],
             "remaining_paid": p.remaining_paid, "install_hours": p.install_hours,
-            "weight_kg": p.est_load_weight_kg}
+            "weight_kg": p.est_load_weight_kg, "client_date": p.client_date,
+            "request_id": (lambda r: r.request_id if r else None)(s.exec(select(m.InstallRequest).where(m.InstallRequest.project_id == pid)).first()),
+            "delivery_notes": [{"number": b.number, "dispatch_id": b.dispatch_id, "confirmed_at": b.confirmed_at, "received_by": b.received_by}
+                               for b in s.exec(select(m.DeliveryNote).where(m.DeliveryNote.project_id == pid)).all()]}
 
 
 class LinesIn(BaseModel):
@@ -292,7 +295,7 @@ def ranking(s: Session = Depends(get_session)):
     stock = {i.sku: i.stock_qty for i in s.exec(select(m.Item)).all()}
     crew = s.exec(select(m.Employee).where(m.Employee.app_role == "crew")).all()
     un = [(u.employee_id, u.date_from, u.date_to) for u in s.exec(select(m.EmployeeUnavailability)).all()]
-    res = rank(projects, lines, stock, crew, un, constants.get_all(s), date.today())
+    res = rank(projects, lines, stock, crew, un, constants.get_all(s), m.today())
     from ..services.grouping import planning_block
     for r in res:  # M10: far projects that are not fully paid wait for payment or a regional group
         why = None if r.excluded else planning_block(s, s.get(m.Project, r.project_id))
@@ -322,7 +325,7 @@ def map_data(s: Session = Depends(get_session)):
 
 @router.get("/archive", dependencies=[PM])
 def archive(s: Session = Depends(get_session)):
-    today = date.today()
+    today = m.today()
     q = select(m.Project, m.Client).where(m.Project.client_id == m.Client.client_id,
                                           m.Project.state.in_(("DONE", "AFTER_SALES", "ARCHIVED")))
     out = []

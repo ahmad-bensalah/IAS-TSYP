@@ -16,7 +16,7 @@ from sqlmodel import Session
 from .. import models as m
 from ..config import settings
 from ..state_machine import TransitionError
-from . import llm
+from . import faq, llm
 from .requests_flow import complete_info, event, jl
 
 STEPS = [
@@ -99,6 +99,15 @@ def handle(s: Session, r: m.InstallRequest, text: str, file: bytes | None) -> No
     if file is not None:
         fobj, mime, _ = _store_file(s, r, key if key in ("bill", "panel", "ownership", "cin", "steg") else "other", file)
     s.add(m.ChatMessage(request_id=r.request_id, sender="client", text=text or ("Photo sent" if file else ""), file_id=fobj.id if fobj else None))
+    if text and not file and ("?" in text or faq.intent(text) == "person"):
+        reply, escalate = faq.answer(text, "Tell us about your home", 25)
+        if reply:
+            say(s, r, reply)
+            if escalate:
+                from .bus import notify
+                notify(s, f"Message from {r.name.split()[0]} ({r.request_id})", text[:140], to_role="pm", link=f"/pm/requests?open={r.request_id}")
+            say(s, r, f"Let's continue: {_q}")
+            return
     if wants_quote(text, kind, file is not None):
         say(s, r, f"You can ask for a quote (devis) on our website: {QUOTE_URL}")
         say(s, r, f"Let's continue: {_q}")

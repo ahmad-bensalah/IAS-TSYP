@@ -157,3 +157,30 @@ def test_client_can_decline_the_quotation(client, session):
     v = client.post(f"/api/public/requests/{code}/quote/decline", json={"reason": "Too expensive for now"}).json()
     assert v["status"] == "DECLINED" and v["scene"] == "rejected"
     assert client.post(f"/api/public/requests/{code}/quote/accept", json={"financing": "cash", "signed_name": "Nadia Ellouze"}).status_code == 409
+
+
+def test_client_and_pm_agree_on_the_date_and_the_assistant_answers(client, session):
+    from datetime import date, timedelta
+    code = session.get(m.InstallRequest, "R0007").tracking_code
+    name = session.get(m.InstallRequest, "R0007").name
+    v = client.post(f"/api/public/requests/{code}/quote/accept", json={"financing": "cash", "signed_name": name}).json()
+    pid, rid = v["project_id"], "R0007"
+    pm = login(client, "E01")
+    # the assistant answers process questions; asking for a person reaches the PM
+    v = client.post(f"/api/public/requests/{code}/messages", json={"text": "Quels documents dois-je préparer ?"}).json()
+    assert v["messages"][-1]["sender"] == "assistant" and "STEG bills" in v["messages"][-1]["text"]
+    v = client.post(f"/api/public/requests/{code}/messages", json={"text": "Je voudrais parler à un conseiller"}).json()
+    assert "advisor" in v["messages"][-1]["text"]
+    # PM proposes a date from the conversation; the client asks for another one; the PM cannot accept meanwhile
+    d1 = (date.today() + timedelta(days=6)).isoformat()
+    client.post(f"/api/requests/{rid}/messages", headers=pm, json={"text": "Bonjour, nous proposons cette date.", "launch_date": d1})
+    v = client.get(f"/api/public/requests/{code}").json()
+    assert v["client_date"] == "proposed" and v["proposed_date"] == d1
+    rr = client.post(f"/api/public/requests/{code}/date", json={"accept": False, "text": "Lundi matin impossible, mardi après-midi ?"})
+    assert rr.status_code == 200, rr.text
+    assert client.post(f"/api/projects/{pid}/actions/accept", headers=pm, json={}).status_code == 409
+    d2 = (date.today() + timedelta(days=7)).isoformat()
+    t = client.post(f"/api/requests/{rid}/messages", headers=pm, json={"text": "D'accord pour mardi.", "launch_date": d2}).json()
+    assert [x["sender"] for x in t["messages"]][-2:] == ["client", "pm"] and t["client_date"] == "proposed"
+    assert client.post(f"/api/public/requests/{code}/date", json={"accept": True}).json()["client_date"] == "accepted"
+    assert client.post(f"/api/projects/{pid}/actions/accept", headers=pm, json={}).status_code == 200

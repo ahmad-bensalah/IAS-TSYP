@@ -5,6 +5,7 @@ import { useAuth } from "../../lib/auth";
 import { useFetch } from "../../lib/useFetch";
 import { PartTag } from "../../parts/PartIcon";
 import { Button, Chip, Dialog, ErrorState, PageHeader, Panel, Table, Tabs, useToast } from "../../ui";
+import { nowMs } from "../../lib/clock";
 
 export default function Count() {
   const { user } = useAuth();
@@ -17,7 +18,7 @@ export default function Count() {
   const [err, setErr] = useState<ApiError | null>(null);
   const [confirm, setConfirm] = useState(false);
   // Rotating count: the 4 items with the oldest… here simply every third slot, changing by week number.
-  const week = Math.floor(Date.now() / (7 * 864e5));
+  const week = Math.floor(nowMs() / (7 * 864e5));
   const list = useMemo(() => (items.data ?? []).filter((_it, i) => kind === "full" || i % 3 === week % 3), [items.data, kind, week]);
   const filled = list.filter((it) => counts[it.sku] !== undefined && counts[it.sku] !== "");
   const variances = filled.filter((it) => +counts[it.sku] !== it.stock_qty);

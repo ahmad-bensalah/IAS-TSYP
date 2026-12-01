@@ -57,7 +57,17 @@ def mission_view(s: Session, d: m.Dispatch) -> dict:
             "returned_at": d.returned_at, "photos": kinds, "install_hours": p.install_hours,
             "carts_ready": all(x.status == "approved" for x in current_carts(s, p)),
             "tests": test_view(latest_test(s, p.project_id)),
-            "before_photo_max_min": constants.get_all(s)["before_photo_max_min"]}
+            "before_photo_max_min": constants.get_all(s)["before_photo_max_min"],
+            "delivery": delivery_view(s, s.exec(select(m.DeliveryNote).where(m.DeliveryNote.dispatch_id == d.id)).first())}
+
+
+def delivery_view(s: Session, bl: m.DeliveryNote | None) -> dict | None:
+    if not bl:
+        return None
+    import json
+    items = items_by_sku(s)
+    return {**bl.model_dump(exclude={"lines"}), "lines": [{"sku": k, "qty": q, "name": items[k].name, "warehouse": items[k].warehouse}
+                                                          for k, q in json.loads(bl.lines).items()]}
 
 
 @router.get("/crew/missions")
@@ -151,6 +161,9 @@ def timer(dispatch_id: int, what: str, user: m.Employee = CREW, s: Session = Dep
     if what == "start":
         if not s.exec(select(m.Photo).where(m.Photo.project_id == p.project_id, m.Photo.kind == "before")).first():
             raise TransitionError("Take the before photo first.")
+        bl = s.exec(select(m.DeliveryNote).where(m.DeliveryNote.dispatch_id == d.id)).first()
+        if bl and not bl.confirmed_at:
+            raise TransitionError("Confirm the delivery of the materials first (delivery note).")
         d.install_started_at = m.utcnow()
     elif what == "stop":
         if not d.install_started_at:
@@ -160,6 +173,28 @@ def timer(dispatch_id: int, what: str, user: m.Employee = CREW, s: Session = Dep
         raise HTTPException(404)
     log(s, p, f"timer_{what}", user.employee_id, f"Install timer {what} {m.utcnow():%H:%M}")
     s.commit()
+    return mission_view(s, d)
+
+
+class DeliveryIn(BaseModel):
+    received_by: str = Field(min_length=3, max_length=80)
+
+
+@router.post("/crew/missions/{dispatch_id}/delivery")
+def confirm_delivery(dispatch_id: int, body: DeliveryIn, user: m.Employee = CREW, s: Session = Depends(get_session)):
+    """Materials unloaded on site and checked against the delivery note; the receiver's name is recorded."""
+    d = my_dispatch(s, dispatch_id, user)
+    p = s.get(m.Project, d.project_id)
+    if p.state != "ON_SITE":
+        raise TransitionError("Confirm the delivery on site, after arrival.")
+    bl = s.exec(select(m.DeliveryNote).where(m.DeliveryNote.dispatch_id == d.id)).first()
+    if not bl:
+        raise TransitionError("No delivery note for this trip.", status=404)
+    if not bl.confirmed_at:
+        bl.confirmed_at, bl.confirmed_by, bl.received_by = m.utcnow(), user.employee_id, body.received_by.strip()
+        log(s, p, "delivered", user.employee_id, f"Delivery note {bl.number} confirmed, received by {bl.received_by}")
+        notify(s, f"{p.project_id}: materials delivered", f"{bl.number}, received by {bl.received_by}", to_role="pm", project_id=p.project_id)
+        s.commit()
     return mission_view(s, d)
 
 
@@ -239,6 +274,24 @@ def gate_tags(user: m.Employee = Depends(require("crew", "pm")), s: Session = De
 
 
 # ---------------------------------------------------------------- photo files
+@router.get("/delivery-notes/{number}")
+def delivery_note(number: str, user: m.Employee = Depends(require("pm", "crew", "wh1", "wh2")), s: Session = Depends(get_session)):
+    """Printable delivery note. Warehouses see it without the client's name (project ID only)."""
+    bl = s.get(m.DeliveryNote, number)
+    if not bl:
+        raise HTTPException(404, "Delivery note not found.")
+    d = s.get(m.Dispatch, bl.dispatch_id)
+    if user.app_role == "crew" and not s.exec(select(m.DispatchCrew).where(m.DispatchCrew.dispatch_id == d.id, m.DispatchCrew.employee_id == user.employee_id)).first():
+        raise HTTPException(404, "Delivery note not found.")
+    p, v = s.get(m.Project, bl.project_id), s.get(m.Vehicle, d.vehicle_id)
+    crew = s.exec(select(m.DispatchCrew).where(m.DispatchCrew.dispatch_id == d.id)).all()
+    show_client = user.app_role in ("pm", "crew")
+    c = s.get(m.Client, p.client_id)
+    return {**delivery_view(s, bl), "trip_id": d.trip_id, "date": d.date, "vehicle": f"{v.brand} {v.model}", "plate": v.plate_fake,
+            "crew": [{"name": s.get(m.Employee, x.employee_id).name, "is_driver": x.is_driver} for x in crew],
+            "client_name": c.client_name if show_client else None, "town": p.town, "kwp": p.kwp}
+
+
 @router.get("/photos/{photo_id}")
 def get_photo(photo_id: int, user: m.Employee = Depends(current_user), s: Session = Depends(get_session)):
     ph = s.get(m.Photo, photo_id)

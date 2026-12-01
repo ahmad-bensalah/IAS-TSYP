@@ -8,6 +8,7 @@ import { useLiveRefresh } from "../../lib/live";
 import { useFetch } from "../../lib/useFetch";
 import { Button, Chip, Drawer, ErrorState, Field, Input, PageHeader, Table, Tabs, useToast } from "../../ui";
 import { StatStrip } from "../../ui/dash";
+import { now } from "../../lib/clock";
 
 const KIND: Record<string, string> = { deposit: "Deposit", balance: "Balance", bank_loan: "Bank loan", subsidy: "ANME subsidy", other: "Other" };
 
@@ -31,7 +32,7 @@ export default function Finance() {
     try { await api(`/finance/payments/${x.id}/${path}`, { body }); toast({ kind: "ok", title: ok }); setOpen(null); setNote(""); reload(); }
     catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
   };
-  const month = new Date().toISOString().slice(0, 7);
+  const month = now().toISOString().slice(0, 7);
   const validatedMonth = (all.data ?? []).filter((y) => y.status === "validated" && String(y.validated_at).startsWith(month)).reduce((a, y) => a + y.amount_tnd, 0);
   const cols = [
     { key: "date", label: "Received", sort: (r: any) => r.received_at, render: (r: any) => dayTime(r.received_at) },
