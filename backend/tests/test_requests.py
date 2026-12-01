@@ -112,3 +112,18 @@ def test_public_view_and_files_respect_privacy(client, session):
     assert "phone" not in v and "lat" not in v and v["first_name"] == "Test"
     assert client.get("/api/public/requests/NOPE123456").status_code == 404
     assert client.get("/api/requests", headers=login(client, "E02")).status_code == 403
+
+
+def test_assistant_answers_quote_requests_with_the_website_link(client, session):
+    from app.services import chatbot
+    for msg in ["Je veux un devis", "how much does it cost?", "9adech el prix?", "بقداش", "Quel est le prix ?", "send me a quotation"]:
+        assert chatbot.wants_quote(msg, "text", False), msg
+    for msg in ["310 290 280 300 360 520 640 690 560 380 300 320", "concrete roof 10 x 8, 6 years, good, no shading", "garage wall", "10"]:
+        assert not chatbot.wants_quote(msg, "text", False), msg
+    code = session.get(m.InstallRequest, "R0004").tracking_code
+    before = session.get(m.InstallRequest, "R0004").chat_step
+    r = client.post(f"/api/public/requests/{code}/chat", data={"text": "Je veux un devis svp"})
+    chat = r.json()["chat"]
+    assert "https://greenpower.com.tn/#" in chat[-2]["text"] and chat[-1]["text"].startswith("Let's continue:")
+    session.expire_all()
+    assert session.get(m.InstallRequest, "R0004").chat_step == before  # same question, nothing skipped

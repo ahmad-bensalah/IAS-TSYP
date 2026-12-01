@@ -9,6 +9,13 @@ import { Button, cx, ErrorState, Field, Input } from "../ui";
 import MapView from "../ui/MapView";
 import Scene from "./Scene";
 
+/** Bot text with clickable web links. */
+function Linked({ text }: { text: string }) {
+  return <>{text.split(/(https?:\/\/\S+)/).map((p, i) => /^https?:\/\//.test(p)
+    ? <a key={i} href={p} target="_blank" rel="noopener noreferrer" className="text-brand font-medium underline whitespace-nowrap" data-i18n="off">{p.replace(/\/#?$/, "")}</a>
+    : p)}</>;
+}
+
 function PortalShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-dvh bg-paper">
@@ -117,7 +124,8 @@ function Chat({ code, chat, onUpdate }: { code: string; chat: any[]; onUpdate: (
       <div className="flex-1 overflow-auto px-4 py-4 flex flex-col gap-2.5" aria-live="polite">
         {chat.map((c) => (
           <div key={c.id} className={cx("max-w-[85%] rounded-2xl px-4 py-2.5 text-sm", c.sender === "bot" ? "bg-paper self-start rounded-bl-md" : "bg-brand text-white self-end rounded-br-md")}>
-            {c.file && <span className="flex items-center gap-1 opacity-90"><Paperclip size={13} aria-hidden />Photo</span>}{c.text}</div>))}
+            {c.file && <span className="flex items-center gap-1 opacity-90"><Paperclip size={13} aria-hidden />Photo</span>}
+            {c.sender === "bot" ? <Linked text={c.text} /> : <span data-i18n="off">{c.text}</span>}</div>))}
         {busy && <div className="bg-paper self-start rounded-2xl px-4 py-2.5 text-sm text-muted">Checking…</div>}
         <div ref={end} />
       </div>

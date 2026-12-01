@@ -32,6 +32,25 @@ STEPS = [
     ("steg", "file_or_none", "Last step: send a STEG connection document (contract or subscription), or type 'none'."),
 ]
 NUM = r"\d+(?:[.,]\d+)?"
+QUOTE_URL = "https://greenpower.com.tn/#"
+# A client asking for a quote / price, in English, French, Arabic or Tunisian (Latin or Arabic script).
+QUOTE_RE = re.compile(r"\b(devis|quot(e|ation)|estimat|prix|price|pricing|tarif|co[uû]t|cost|combien|how much|budget|offre de prix|"
+                      r"9adech|9addech|qadech|kadech|bkadech|b9adech|chhal|ch7al)\b|قداش|بقداش|سعر|ثمن|عرض سعر|تسعير|كم يكلف|شحال", re.I)
+
+
+def wants_quote(text: str, kind: str, has_file: bool) -> bool:
+    """True when the message asks for a quote rather than answering the question."""
+    t = (text or "").strip()
+    if not t or has_file:
+        return False
+    if QUOTE_RE.search(t):
+        return True
+    # unusual wording: ask the AI only for questions typed where a photo is expected
+    if kind != "text" and t.endswith("?") and len(t) > 6:
+        res = llm.ask_json('Is this client message asking for a price, a cost or a quote (devis) for a solar installation? '
+                           'Any language. Return {"quote": true|false}', text=t)
+        return bool(res and res.get("quote"))
+    return False
 
 
 def say(s: Session, r: m.InstallRequest, text: str):
@@ -80,6 +99,10 @@ def handle(s: Session, r: m.InstallRequest, text: str, file: bytes | None) -> No
     if file is not None:
         fobj, mime, _ = _store_file(s, r, key if key in ("bill", "panel", "ownership", "cin", "steg") else "other", file)
     s.add(m.ChatMessage(request_id=r.request_id, sender="client", text=text or ("Photo sent" if file else ""), file_id=fobj.id if fobj else None))
+    if wants_quote(text, kind, file is not None):
+        say(s, r, f"You can ask for a quote (devis) on our website: {QUOTE_URL}")
+        say(s, r, f"Let's continue: {_q}")
+        return
 
     def ok(note, method="rule"):
         checks.append({"block": key, "ok": True, "note": note, "method": method})

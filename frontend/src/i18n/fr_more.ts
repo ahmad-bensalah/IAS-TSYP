@@ -34,5 +34,7 @@ export const MORE: Record<string, string> = {
   "When the manager approves a trip with you in the crew, it appears here with a notification.": "Quand le chef de projet valide une tournée avec vous dans l'équipe, elle apparaît ici avec une notification.",
   "Why this plan": "Pourquoi ce plan", "Match: {1}": "Correspond : {1}", "Pin at {1}": "Repère à {1}", "Survey sent: {1}": "Relevé envoyé : {1}",
   "Visit planned for {1}": "Visite planifiée pour {1}", "Open trip": "Ouvrir la tournée", "Open project": "Ouvrir le projet", "Show all {1}": "Afficher les {1}",
+  "You can ask for a quote (devis) on our website:": "Vous pouvez demander un devis sur notre site :",
+  "Let's continue: {1}": "Continuons : {1}", "Photo": "Photo",
   "Expected in": "Attendu dans", "Stock in": "Stock dans",
 };
